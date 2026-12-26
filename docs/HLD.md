@@ -9,3 +9,7 @@ Tsonic owns argument validation, overloads, subscriptions and portable algorithm
 ## Values and events
 
 Portable code owns URI and base64 syntax and the state of text decoders. Rust supplies byte conversion, floating point operations and output. The runtime owns scheduling. Timers and streams must release callbacks on cancellation and completion.
+
+## Asynchronous operations
+
+The runtime schedules program timers. A timer alone never extends the life of a program. The reference flag is observable through the handle. Immediate calls and microtasks request zero delay. A signal retains one wake until its waiter polls. Event timestamps use the same monotonic clock as performance entries. Each observer owns its undelivered entries and schedules at most one delivery at a time.

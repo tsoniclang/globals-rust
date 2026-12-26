@@ -4,6 +4,12 @@
         "rust"
     ],
     "internal": [
+        "abort/handles",
+        "events/wake",
+        "performance",
+        "performance/clock",
+        "subscriptions/handle",
+        "subscriptions/report",
         "text/base64",
         "text/codecs",
         "text/hex",
@@ -11,6 +17,7 @@
         "text/singlebyte",
         "text/utf16",
         "text/utf8",
+        "timers/handles",
         "uri/component"
     ]
 }
