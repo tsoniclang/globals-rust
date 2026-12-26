@@ -76,12 +76,19 @@ fn load() -> Option<Api> {
     #[cfg(not(target_os = "macos"))]
     None
 }
+fn missing() -> std::io::Error {
+    #[cfg(target_os = "macos")]
+    let help = "Install icu4c with Homebrew and expose its lib directory to the loader";
+    #[cfg(not(target_os = "macos"))]
+    let help = "Install ICU 74 or later (libicu74 on Ubuntu 24.04)";
+    std::io::Error::other(format!("ERR_ICU_MISSING: {help}"))
+}
 pub(crate) unsafe fn lookup<T: Copy>(name: &str) -> R<T> {
     static API: OnceLock<Option<Api>> = OnceLock::new();
     let api = API
         .get_or_init(load)
         .as_ref()
-        .ok_or_else(|| std::io::Error::other("ERR_ICU_MISSING: Require ICU 74 or later"))?;
+        .ok_or_else(missing)?;
     // The caller specifies the exact C type. The library stays loaded.
     unsafe {
         if let Some(b) = &api.1 {
@@ -90,13 +97,13 @@ pub(crate) unsafe fn lookup<T: Copy>(name: &str) -> R<T> {
                 .get::<T>(key.as_bytes())
                 .or_else(|_| api.0.get::<T>(key.as_bytes()))
                 .map(|v| *v)
-                .map_err(std::io::Error::other);
+                .map_err(|_| missing());
         }
         api.0
             .get::<T>(name.as_bytes())
             .or_else(|_| api.0.get::<T>(format!("{name}_{}", api.2).as_bytes()))
             .map(|v| *v)
-            .map_err(std::io::Error::other)
+            .map_err(|_| missing())
     }
 }
 macro_rules! call {
