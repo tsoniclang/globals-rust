@@ -8,7 +8,7 @@ Tsonic owns argument validation, overloads, subscriptions and portable algorithm
 
 ## Values and events
 
-Portable code owns URI and base64 syntax and the state of text decoders. Rust supplies byte conversion, floating point operations and output. The runtime owns scheduling. Timers and streams must release callbacks on cancellation and completion.
+Portable code owns URI and base64 syntax and the state of text decoders. Rust supplies byte conversion, floating point operations and output. Console traces retain the native frames and locations, with the shared four-space `at ` prefix on each frame. The runtime owns scheduling. Timers and streams must release callbacks on cancellation and completion.
 
 ## Asynchronous operations
 

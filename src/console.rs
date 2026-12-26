@@ -36,10 +36,22 @@ pub fn nativeWarn(text: &str) -> Result<()> {
     nativeError(text)
 }
 fn trace(s: &str) -> Result<()> {
-    nativeError(&format!(
-        "{s}\n{}",
-        std::backtrace::Backtrace::force_capture()
-    ))
+    let stack = std::backtrace::Backtrace::force_capture().to_string();
+    let mut message = String::from(s);
+    for line in stack.lines() {
+        // Only replace a frame number. Keep source locations and symbol paths.
+        let frame = line.trim_start().split_once(": ").and_then(|(index, name)| {
+            index.parse::<usize>().ok().map(|_| name)
+        });
+        message.push('\n');
+        if let Some(name) = frame {
+            message.push_str("    at ");
+            message.push_str(name);
+        } else {
+            message.push_str(line);
+        }
+    }
+    nativeError(&message)
 }
 pub fn nativeTrace(text: &str) -> Result<()> {
     trace(&format!("Trace: {text}"))
