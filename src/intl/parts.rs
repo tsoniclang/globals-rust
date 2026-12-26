@@ -98,7 +98,11 @@ impl Format<'_> {
                 }
             }
             let kind = self.name(id, side)?.into();
-            let text = String::from_utf16_lossy(&v[at as usize..stop as usize]);
+            let mut text = String::from_utf16_lossy(&v[at as usize..stop as usize]);
+            // Normalize date separators after splitting at ICU's UTF-16 offsets.
+            if self.category == 1 && id < 0 && text.contains('\u{202f}') {
+                text = text.replace('\u{202f}', " ");
+            }
             let source = self.range.then(|| {
                 match side {
                     0 => "startRange",
