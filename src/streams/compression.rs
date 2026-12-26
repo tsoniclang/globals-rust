@@ -49,6 +49,7 @@ unsafe extern "C" {
 }
 struct Codec {
     stream: Box<Stream>,
+    block: Vec<u8>,
     input: Vec<u8>,
     decode: bool,
     members: bool,
@@ -96,6 +97,7 @@ pub fn nativeCodec(window: i32, decompress: bool, members: bool) -> io::Result<N
     }
     Ok(NativeCodec(Rc::new(RefCell::new(Codec {
         stream,
+        block: vec![0; 65536],
         input: vec![],
         decode: decompress,
         members,
@@ -117,7 +119,7 @@ pub fn nativePut(codec: &NativeCodec, data: Vec<u8>, finish: bool) -> io::Result
 pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
     let c = &mut *codec.0.borrow_mut();
     let s = &mut *c.stream;
-    let mut block = vec![0; 65536];
+    let block = &mut c.block;
     loop {
         if c.ended {
             if s.available == 0 {
@@ -155,8 +157,8 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
             }
         }
         if s.space < block.len() as u32 {
-            block.truncate(block.len() - s.space as usize);
-            return Ok(Some(block));
+            let used = block.len() - s.space as usize;
+            return Ok(Some(block[..used].to_vec()));
         }
         if c.ended || s.available < before {
             continue;

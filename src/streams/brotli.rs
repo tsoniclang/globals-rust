@@ -2,6 +2,7 @@ use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, Sta
 use std::{cell::RefCell, io, rc::Rc};
 struct Decoder {
     state: BrotliState<StandardAlloc, StandardAlloc, StandardAlloc>,
+    block: Vec<u8>,
     input: Vec<u8>,
     offset: usize,
     total: usize,
@@ -23,6 +24,7 @@ pub fn nativeBrotli() -> NativeBrotli {
     );
     NativeBrotli(Rc::new(RefCell::new(Decoder {
         state,
+        block: vec![0; 65536],
         input: vec![],
         offset: 0,
         total: 0,
@@ -49,8 +51,7 @@ pub fn nextBrotli(decoder: &NativeBrotli) -> io::Result<Option<Vec<u8>>> {
         return Ok(None);
     }
     let mut input = d.input.len() - d.offset;
-    let mut out = vec![0; 65536];
-    let mut space = out.len();
+    let mut space = d.block.len();
     let mut used = 0;
     match BrotliDecompressStream(
         &mut input,
@@ -58,7 +59,7 @@ pub fn nextBrotli(decoder: &NativeBrotli) -> io::Result<Option<Vec<u8>>> {
         &d.input,
         &mut space,
         &mut used,
-        &mut out,
+        &mut d.block,
         &mut d.total,
         &mut d.state,
     ) {
@@ -74,6 +75,5 @@ pub fn nextBrotli(decoder: &NativeBrotli) -> io::Result<Option<Vec<u8>>> {
         }
         _ => (),
     }
-    out.truncate(used);
-    Ok((used > 0).then_some(out))
+    Ok((used > 0).then(|| d.block[..used].to_vec()))
 }
