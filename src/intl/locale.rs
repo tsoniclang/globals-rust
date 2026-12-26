@@ -4,17 +4,18 @@ pub(crate) fn read(name: &str, locale: &str) -> R<String> {
     text(|p, n, s| Ok(call!(name,(C,A,i32,S)->i32,l.as_ptr(),p,n,s)))
 }
 pub fn nativeLocale(_: &NativeIntl, tag: &str) -> R<String> {
+    let invalid = || std::io::Error::other("Invalid language tag");
     let first = tag.split('-').next().unwrap_or_default().len();
     if !(2..=8).contains(&first) || first == 4 {
-        return Err(bad());
+        return Err(invalid());
     }
-    let a = c(tag)?;
+    let a = c(tag).map_err(|_| invalid())?;
     let mut parsed = 0;
     let id = text(|p, n, s| {
         Ok(call!("uloc_forLanguageTag",(C,A,i32,S,S)->i32,a.as_ptr(),p,n,&mut parsed,s))
     })?;
     if parsed as usize != tag.len() {
-        return Err(bad());
+        return Err(invalid());
     }
     read("uloc_canonicalize", &id)
 }

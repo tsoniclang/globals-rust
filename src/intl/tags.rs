@@ -2,7 +2,14 @@ use crate::{intl_locale::nativeLocale, intl_service::*};
 pub fn nativeOverride(_: &NativeIntl, id: &str, key: &str, v: &str) -> R<String> {
     let b = Handle::new(call!("ulocbld_open",()->P,), 0, "ulocbld_close")?;
     call!("ulocbld_setLocale",(P,C,i32)->(),b.0,id.as_ptr().cast(),id.len()as i32);
-    call!("ulocbld_setUnicodeLocaleKeyword",(P,C,i32,C,i32)->(),b.0,key.as_ptr().cast(),key.len()as i32,v.as_ptr().cast(),v.len()as i32);
+    let value = v.as_ptr().cast();
+    let len = v.len() as i32;
+    match key {
+        "Language" => call!("ulocbld_setLanguage",(P,C,i32)->(),b.0,value,len),
+        "Script" => call!("ulocbld_setScript",(P,C,i32)->(),b.0,value,len),
+        "Region" => call!("ulocbld_setRegion",(P,C,i32)->(),b.0,value,len),
+        _ => call!("ulocbld_setUnicodeLocaleKeyword",(P,C,i32,C,i32)->(),b.0,key.as_ptr().cast(),key.len()as i32,value,len),
+    }
     text(|p, n, s| Ok(call!("ulocbld_buildLocaleID",(P,A,i32,S)->i32,b.0,p,n,s)))
 }
 pub fn nativeOptions(
