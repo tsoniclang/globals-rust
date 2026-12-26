@@ -12,7 +12,7 @@ Portable code owns URI and base64 syntax and the state of text decoders. Borrowe
 
 ## Asynchronous operations
 
-The runtime schedules program timers. A timer alone never extends the life of a program. The reference flag is observable through the handle. Immediate calls and microtasks request zero delay. A signal retains one wake until its waiter polls. Event timestamps use the same monotonic clock as performance entries. Each observer owns its undelivered entries and schedules at most one delivery at a time.
+Listener failures enter the runtime’s unhandled error queue. The loop drains that queue even when the entry function has returned. The runtime schedules program timers. A timer alone never extends the life of a program. The reference flag is observable through the handle. Immediate calls and microtasks request zero delay. A signal retains one wake until its waiter polls. Event timestamps use the same monotonic clock as performance entries. Each observer owns its undelivered entries and schedules at most one delivery at a time.
 
 ## Stream codecs
 
