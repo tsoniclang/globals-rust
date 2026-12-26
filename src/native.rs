@@ -44,3 +44,4 @@
 #[cfg(feature = "intl")] #[path = "intl/lists.rs"] pub mod intl_lists;
 #[cfg(feature = "intl")] #[path = "intl/plurals.rs"] pub mod intl_plurals;
 #[cfg(feature = "intl")] #[path = "intl/relative.rs"] pub mod intl_relative;
+#[cfg(feature = "sockets")] #[path = "system/errno.rs"] mod system_errno;

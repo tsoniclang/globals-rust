@@ -60,3 +60,7 @@ The shared calendar retains the Mojo gap and fold rules. Rust reads SystemTime a
 
 The intl feature opens matching ICU4C common and internationalization libraries from major 99 down to 74. The rust_icu_sys bindings omit number ranges, relative date results, locale builders and field positions, so libloading (ISC) resolves the versioned C interface as in Mojo. One process-wide pair keeps every formatter's release function live. Rust owns UTF-16 conversion buffers. Break offsets and formatted field offsets count UTF-16 units.
 Fixed ICU entry points are cached per call site. On macOS the system libicucore is the fallback when the versioned pair is absent.
+
+Socket calls classify transient errors before converting failures to
+symbolic host codes. A filesystem Unix listener retains the containing
+directory and verifies the socket type, device and inode at close.
