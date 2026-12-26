@@ -40,7 +40,7 @@ pub(crate) fn string(p: C) -> R<String> {
     // Private callers pass a live ICU-owned terminated identifier.
     Ok(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned())
 }
-struct Api(Library, Library, u32);
+struct Api(Library, Option<Library>, u32);
 fn load() -> Option<Api> {
     for n in (74..=99).rev() {
         let path = |name: &str| {
@@ -55,10 +55,25 @@ fn load() -> Option<Api> {
             if let Ok(a) = Library::new(path("uc"))
                 && let Ok(b) = Library::new(path("i18n"))
             {
-                return Some(Api(a, b, n));
+                return Some(Api(a, Some(b), n));
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        // Apple ships one library with unversioned entry points on most systems.
+        let a = unsafe { Library::new("/usr/lib/libicucore.A.dylib") }.ok()?;
+        // Probe a stable symbol once to determine the suffix, if any.
+        let version = (74..=99)
+            .rev()
+            .find(|n| unsafe {
+                a.get::<unsafe extern "C" fn() -> C>(format!("uloc_getDefault_{n}").as_bytes())
+                    .is_ok()
+            })
+            .unwrap_or(0);
+        return Some(Api(a, None, version));
+    }
+    #[cfg(not(target_os = "macos"))]
     None
 }
 pub(crate) unsafe fn lookup<T: Copy>(name: &str) -> R<T> {
@@ -67,17 +82,35 @@ pub(crate) unsafe fn lookup<T: Copy>(name: &str) -> R<T> {
         .get_or_init(load)
         .as_ref()
         .ok_or_else(|| std::io::Error::other("ERR_ICU_MISSING: Require ICU 74 or later"))?;
-    let key = format!("{name}_{}", api.2);
-    // Each invocation gives the matching ICU C signature. The libraries never unload.
+    // The caller specifies the exact C type. The library stays loaded.
     unsafe {
-        api.1
-            .get::<T>(key.as_bytes())
-            .or_else(|_| api.0.get::<T>(key.as_bytes()))
+        if let Some(b) = &api.1 {
+            let key = format!("{name}_{}", api.2);
+            return b
+                .get::<T>(key.as_bytes())
+                .or_else(|_| api.0.get::<T>(key.as_bytes()))
+                .map(|v| *v)
+                .map_err(std::io::Error::other);
+        }
+        api.0
+            .get::<T>(name.as_bytes())
+            .or_else(|_| api.0.get::<T>(format!("{name}_{}", api.2).as_bytes()))
             .map(|v| *v)
             .map_err(std::io::Error::other)
     }
 }
-macro_rules! call{($name:expr,($($ty:ty),*)->$ret:ty,$($arg:expr),*)=>{{
+macro_rules! call {
+    ($name:literal,($($ty:ty),*)->$ret:ty,$($arg:expr),*)=>{{
+        static ENTRY:std::sync::OnceLock<unsafe extern "C" fn($($ty),*)->$ret>=std::sync::OnceLock::new();
+        // The literal and its ABI are constant at this call site.
+        let f=match ENTRY.get(){
+            Some(f)=>*f,
+            None=>{let f=unsafe{$crate::intl_service::lookup($name)?};*ENTRY.get_or_init(||f)}
+        };
+        // Arguments remain live through this synchronous call.
+        unsafe{f($($arg),*)}
+    }};
+    ($name:expr,($($ty:ty),*)->$ret:ty,$($arg:expr),*)=>{{
  // Typed ICU entry. Borrowed buffers and handles live through the synchronous call.
  let f=unsafe{$crate::intl_service::lookup::<unsafe extern "C" fn($($ty),*)->$ret>($name)?};
  unsafe{f($($arg),*)}
