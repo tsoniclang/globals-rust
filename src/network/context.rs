@@ -1,4 +1,4 @@
-use foreign_types::{ForeignType, ForeignTypeRef};
+use foreign_types::ForeignType;
 use openssl::{pkcs12::Pkcs12, pkey::PKey, ssl::*, x509::X509};
 use std::{cell::RefCell, io, rc::Rc};
 
