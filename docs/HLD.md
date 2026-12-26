@@ -17,3 +17,7 @@ The runtime schedules program timers. A timer alone never extends the life of a 
 ## Stream codecs
 
 The stream pulls at most 64 KiB per native call. Rust retains the input until consumed. The system zlib library (zlib licence) supplies raw DEFLATE, zlib and gzip on Linux and macOS. Only HTTP decoding admits multiple gzip members. Brotli decoding uses brotli-decompressor (BSD-3-Clause or MIT), with alloc-stdlib and alloc-no-stdlib (BSD-3-Clause). Rust std provides no codec for these formats.
+
+## URLs
+
+The pinned Tsonic parser owns URL syntax. The host converter uses the idna crate (MIT or Apache-2.0) for nontransitional UTS 46 processing without DNS length checks. The Node wrapper retains its parameter handle across URL assignment. Replacing a query refreshes that handle and clears its mutation flag.

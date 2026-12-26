@@ -6,6 +6,7 @@
     "internal": [
         "abort/handles",
         "events/wake",
+        "intl/icu",
         "performance",
         "performance/clock",
         "streams/branches",
@@ -30,6 +31,17 @@
         "text/utf16",
         "text/utf8",
         "timers/handles",
-        "uri/component"
+        "uri/component",
+        "url/authority",
+        "url/host",
+        "url/ipv4",
+        "url/ipv6",
+        "url/list",
+        "url/parser",
+        "url/path",
+        "url/percent",
+        "url/query",
+        "url/record",
+        "url/setters"
     ]
 }

@@ -1,6 +1,6 @@
 {
     "source": "globals-mojo",
-    "commit": "b4779c93bcde7ed0a0352eb44a53cffabe2b8337",
+    "commit": "a0907b38cc04d54fdb6a592150d5cb438aaad1a0",
     "files": [
         "src/abort.ts",
         "src/abort/handles.ts",
@@ -10,6 +10,8 @@
         "src/events.ts",
         "src/events/wake.rules.json",
         "src/events/wake.ts",
+        "src/intl/icu.rules.json",
+        "src/intl/icu.ts",
         "src/math.rules.json",
         "src/math.ts",
         "src/number.rules.json",
@@ -49,6 +51,19 @@
         "src/timers/handles.rules.json",
         "src/timers/handles.ts",
         "src/uri.ts",
-        "src/uri/component.ts"
+        "src/uri/component.ts",
+        "src/url.ts",
+        "src/url/authority.ts",
+        "src/url/host.rules.json",
+        "src/url/host.ts",
+        "src/url/ipv4.ts",
+        "src/url/ipv6.ts",
+        "src/url/list.ts",
+        "src/url/parser.ts",
+        "src/url/path.ts",
+        "src/url/percent.ts",
+        "src/url/query.ts",
+        "src/url/record.ts",
+        "src/url/setters.ts"
     ]
 }

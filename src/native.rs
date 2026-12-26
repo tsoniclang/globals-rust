@@ -10,3 +10,5 @@
 #[path = "performance/clock.rs"] pub mod performance_clock;
 #[path = "streams/compression.rs"] pub mod streams_compression;
 #[path = "streams/brotli.rs"] pub mod streams_brotli;
+#[path = "intl/icu.rs"] pub mod intl_icu;
+#[path = "url/host.rs"] pub mod url_host;
