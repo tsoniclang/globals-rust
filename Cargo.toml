@@ -12,7 +12,7 @@ path = "src/native.rs"
 [dependencies]
 tsonic_runtime = { path = "../rust/runtime" }
 brotli-decompressor = { version = "5.0.3", optional = true }
-idna = "1.1"
+idna = { version = "1.1", optional = true }
 socket2 = { optional = true, version = "0.6", features = ["all"] }
 libc = "0.2"
 openssl = { version = "0.10", optional = true }
@@ -24,10 +24,11 @@ zeroize = { version="1", optional=true }
 libloading = {version="0.9", optional=true}
 [features]
 default = []
+url = ["dep:idna"]
 sockets = ["dep:socket2"]
 tls = ["sockets", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
 crypto = ["dep:openssl", "dep:zeroize"]
 compression = ["dep:libz-sys", "dep:brotli-decompressor"]
-fetch = ["tls", "crypto", "compression"]
-websocket = ["tls", "crypto"]
+fetch = ["url", "tls", "crypto", "compression"]
+websocket = ["url", "tls", "crypto"]
 intl = ["dep:libloading"]

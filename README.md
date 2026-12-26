@@ -16,6 +16,17 @@ cargo fetch
 Some imports require [Cargo features](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md#enable-the-features-you-use).
 For `js:fetch`, add `--features fetch` to the `cargo add` command.
 
+| Import | Cargo feature | Native dependencies |
+| --- | --- | --- |
+| js:url | url | idna |
+| js:intl | intl | libloading and host ICU |
+| js:crypto | crypto | OpenSSL and zeroize |
+| js:streams compression operations | compression | libz-sys and brotli-decompressor |
+| js:fetch | fetch | idna, socket2, OpenSSL, crypto and compression |
+| js:websocket | websocket | idna, socket2, OpenSSL and crypto |
+
+Fetch and WebSocket include the URL feature. Intl loads the host ICU libraries independently of URL processing.
+
 For a source checkout, place the Rust backend at `../rust` so Cargo resolves
 `../rust/runtime`.
 

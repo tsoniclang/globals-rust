@@ -20,9 +20,9 @@ The stream pulls at most 64 KiB per native call. Rust retains the input until co
 
 ## URLs
 
-The pinned Tsonic parser owns URL syntax. The host converter uses the idna crate (MIT or Apache-2.0) for nontransitional UTS 46 processing without DNS length checks. The Node wrapper retains its parameter handle across URL assignment. Replacing a query refreshes that handle and clears its mutation flag.
+The pinned Tsonic parser owns URL syntax. The host converter uses the idna crate (MIT or Apache-2.0) for nontransitional UTS 46 processing without DNS length checks.
 
-The idna adapter uses ICU4X data and libraries under Unicode-3.0.
+The idna adapter uses ICU4X data and libraries under Unicode-3.0. Only the url feature includes this converter. The shared ICU handle retains per-thread identity independently of URL support. Fetch and WebSocket both parse URLs and select url. Intl uses the host ICU libraries through libloading and does not need IDNA.
 
 ## Network
 
@@ -44,9 +44,12 @@ The default set is empty. Enable the corresponding feature in the consuming Carg
 
 | Import | Cargo feature | Native dependencies |
 | --- | --- | --- |
+| js:url | url | idna |
+| js:intl | intl | libloading and host ICU |
+| js:crypto | crypto | OpenSSL and zeroize |
 | js:streams compression operations | compression | libz-sys and brotli-decompressor |
-| js:fetch | fetch | socket2, OpenSSL and compression |
-| js:websocket | websocket | socket2 and OpenSSL |
+| js:fetch | fetch | idna, socket2, OpenSSL, crypto and compression |
+| js:websocket | websocket | idna, socket2, OpenSSL and crypto |
 
 ## Web Crypto
 

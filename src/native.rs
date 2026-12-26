@@ -11,7 +11,7 @@
 #[cfg(feature = "compression")] #[path = "streams/compression.rs"] pub mod streams_compression;
 #[cfg(feature = "compression")] #[path = "streams/brotli.rs"] pub mod streams_brotli;
 #[path = "intl/icu.rs"] pub mod intl_icu;
-#[path = "url/host.rs"] pub mod url_host;
+#[cfg(feature = "url")] #[path = "url/host.rs"] pub mod url_host;
 #[cfg(feature = "sockets")] #[path = "network/address.rs"] pub mod network_address;
 #[cfg(feature = "sockets")] #[path = "network/socket.rs"] pub mod network_socket;
 #[cfg(feature = "tls")] #[path = "network/tls.rs"] pub mod network_tls;
