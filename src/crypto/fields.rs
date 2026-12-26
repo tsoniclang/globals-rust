@@ -89,6 +89,44 @@ pub fn exportFields(k: &NativeCryptoKey) -> impl Future<Output = R<Vec<String>>>
         Ok(out)
     })
 }
+fn rsa_fields(private: bool, bn: impl Fn(usize) -> R<BigNum>) -> R<Material> {
+    Ok(if private {
+        let r = Rsa::from_private_components(
+            bn(0)?,
+            bn(1)?,
+            bn(2)?,
+            bn(3)?,
+            bn(4)?,
+            bn(5)?,
+            bn(6)?,
+            bn(7)?,
+        )?;
+        Material::Private(PKey::from_rsa(r)?)
+    } else {
+        Material::Public(PKey::from_rsa(Rsa::from_public_components(
+            bn(0)?,
+            bn(1)?,
+        )?)?)
+    })
+}
+
+fn ec_fields(s: &NativeSpec, private: bool, bn: impl Fn(usize) -> R<BigNum>) -> R<Material> {
+    let g = group(s)?;
+    let mut point = EcPoint::new(&g)?;
+    let mut ctx = BigNumContext::new()?;
+    let x = bn(0)?;
+    let y = bn(1)?;
+    point.set_affine_coordinates_gfp(&g, &x, &y, &mut ctx)?;
+    Ok(if private {
+        let d = bn(2)?;
+        Material::Private(PKey::from_ec_key(EcKey::from_private_components(
+            &g, &d, &point,
+        )?)?)
+    } else {
+        Material::Public(PKey::from_ec_key(EcKey::from_public_key(&g, &point)?)?)
+    })
+}
+
 pub fn importFields(
     s: &NativeSpec,
     fields: Vec<String>,
@@ -112,39 +150,8 @@ pub fn importFields(
         let private = s.0.kind == "private";
         let alg = id(&s.0.name);
         let m = match alg {
-            Id::RSA if private => {
-                let r = Rsa::from_private_components(
-                    bn(0)?,
-                    bn(1)?,
-                    bn(2)?,
-                    bn(3)?,
-                    bn(4)?,
-                    bn(5)?,
-                    bn(6)?,
-                    bn(7)?,
-                )?;
-                Material::Private(PKey::from_rsa(r)?)
-            }
-            Id::RSA => Material::Public(PKey::from_rsa(Rsa::from_public_components(
-                bn(0)?,
-                bn(1)?,
-            )?)?),
-            Id::EC => {
-                let g = group(&s)?;
-                let mut point = EcPoint::new(&g)?;
-                let mut ctx = BigNumContext::new()?;
-                let x = bn(0)?;
-                let y = bn(1)?;
-                point.set_affine_coordinates_gfp(&g, &x, &y, &mut ctx)?;
-                if private {
-                    let d = bn(2)?;
-                    Material::Private(PKey::from_ec_key(EcKey::from_private_components(
-                        &g, &d, &point,
-                    )?)?)
-                } else {
-                    Material::Public(PKey::from_ec_key(EcKey::from_public_key(&g, &point)?)?)
-                }
-            }
+            Id::RSA => rsa_fields(private, bn)?,
+            Id::EC => ec_fields(&s, private, bn)?,
             _ if private => {
                 let p = PKey::private_key_from_raw_bytes(&decode(1)?, alg)?;
                 if p.raw_public_key()? != *decode(0)? {

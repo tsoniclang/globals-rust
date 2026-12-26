@@ -96,6 +96,25 @@ fn key_wrap(index: usize, key: &[u8], data: &[u8], encrypt: bool) -> R<Vec<u8>> 
     Ok(out)
 }
 
+fn gcm(i: &NativeCipher, index: usize, key: &[u8], d: &[u8], enc: bool) -> R<Vec<u8>> {
+    let (_, v, a, n) = &*i.0;
+    let c = [
+        Cipher::aes_128_gcm(),
+        Cipher::aes_192_gcm(),
+        Cipher::aes_256_gcm(),
+    ][index];
+    let size = (*n / 8) as usize;
+    if enc {
+        let mut tag = vec![0; size];
+        let mut out = symm::encrypt_aead(c, key, Some(v), a, d, &mut tag)?;
+        out.extend(tag);
+        Ok(out)
+    } else {
+        let (b, tag) = d.split_at(d.len().checked_sub(size).ok_or_else(bad)?);
+        Ok(symm::decrypt_aead(c, key, Some(v), a, b, tag)?)
+    }
+}
+
 pub fn cipherBytes(
     i: &NativeCipher,
     k: &NativeCryptoKey,
@@ -141,23 +160,7 @@ pub fn cipherBytes(
                     *n,
                     &d,
                 ),
-                "AES-GCM" => {
-                    let c = [
-                        Cipher::aes_128_gcm(),
-                        Cipher::aes_192_gcm(),
-                        Cipher::aes_256_gcm(),
-                    ][index];
-                    let size = (*n / 8) as usize;
-                    if enc {
-                        let mut tag = vec![0; size];
-                        let mut out = symm::encrypt_aead(c, key, Some(v), a, &d, &mut tag)?;
-                        out.extend(tag);
-                        Ok(out)
-                    } else {
-                        let (b, tag) = d.split_at(d.len().checked_sub(size).ok_or_else(bad)?);
-                        Ok(symm::decrypt_aead(c, key, Some(v), a, b, tag)?)
-                    }
-                }
+                "AES-GCM" => gcm(&i, index, key, &d, enc),
                 _ => Err(bad()),
             }
         })
