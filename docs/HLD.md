@@ -29,3 +29,5 @@ The idna adapter uses ICU4X data and libraries under Unicode-3.0.
 socket2 (MIT or Apache-2.0) supplies nonblocking sockets. The runtime owns descriptor waits and deadlines. A socket interrupts pending registrations before close. Address lookup runs on the runtime pool. The openssl and openssl-sys crates (Apache-2.0 or MIT) use the host OpenSSL 3 library (Apache-2.0). OpenSSL owns TLS, certificate checks and negotiation. Tsonic owns connection policy, HTTP framing and backpressure. HTTP body decoding uses the stream codecs.
 
 The OpenSSL bridge uses foreign-types and foreign-types-shared (MIT or Apache-2.0) to borrow handles for OpenSSL controls.
+
+A server sets its OpenSSL session ID context before the first handshake. The context is SHA-256 over the request and strict flags (one byte each), then the DER client authorities in configuration order. Servers sharing ticket keys can resume only under the same client authentication policy. ClientHello selection installs the selected context before OpenSSL processes resumption.
