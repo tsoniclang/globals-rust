@@ -21,38 +21,39 @@ pub fn nativeNames(_: &NativeIntl, l: &str, width: &str, display: &str) -> R<Nat
     )?;
     Ok(NativeNames(Rc::new((h, id, style(width)))))
 }
-pub fn nativeDisplay(h: &NativeNames, kind: &str, fallback: &str, code: &str) -> R<Option<String>> {
-    if kind == "dateTimeField" {
-        let key = [
-            "era",
-            "year",
-            "quarter",
-            "month",
-            "weekOfYear",
-            "",
-            "weekday",
-            "",
-            "",
-            "day",
-            "dayPeriod",
-            "hour",
-            "minute",
-            "second",
-            "",
-            "timeZoneName",
-        ]
-        .iter()
-        .position(|v| *v == code && !code.is_empty())
-        .ok_or_else(bad)?;
-        let mut s = 0;
-        let g = Handle::new(
-            call!("udatpg_open",(C,S)->P,h.0.1.as_ptr(),&mut s),
-            s,
-            "udatpg_close",
-        )?;
-        return wide(|p,n,s|Ok(call!("udatpg_getFieldDisplayName",(P,i32,i32,B,i32,S)->i32,g.0,key as i32,h.0.2,p,n,s))).map(Some);
-    }
-    let id = match kind {
+fn date_field(h: &NativeNames, code: &str) -> R<String> {
+    let key = [
+        "era",
+        "year",
+        "quarter",
+        "month",
+        "weekOfYear",
+        "",
+        "weekday",
+        "",
+        "",
+        "day",
+        "dayPeriod",
+        "hour",
+        "minute",
+        "second",
+        "",
+        "timeZoneName",
+    ]
+    .iter()
+    .position(|v| *v == code && !code.is_empty())
+    .ok_or_else(bad)?;
+    let mut s = 0;
+    let g = Handle::new(
+        call!("udatpg_open",(C,S)->P,h.0.1.as_ptr(),&mut s),
+        s,
+        "udatpg_close",
+    )?;
+    wide(|p,n,s|Ok(call!("udatpg_getFieldDisplayName",(P,i32,i32,B,i32,S)->i32,g.0,key as i32,h.0.2,p,n,s)))
+}
+
+fn display_id(kind: &str, code: &str) -> R<String> {
+    Ok(match kind {
         "language" => nativeLocale(&crate::intl_icu::intl(), code)?,
         "calendar" => match code {
             "gregory" => "gregorian",
@@ -75,7 +76,14 @@ pub fn nativeDisplay(h: &NativeNames, kind: &str, fallback: &str, code: &str) ->
             v
         }
         _ => return Err(bad()),
-    };
+    })
+}
+
+pub fn nativeDisplay(h: &NativeNames, kind: &str, fallback: &str, code: &str) -> R<Option<String>> {
+    if kind == "dateTimeField" {
+        return date_field(h, code).map(Some);
+    }
+    let id = display_id(kind, code)?;
     let k = c(kind)?;
     let input = c(&id)?;
     let v = wide(|p, n, s| {
