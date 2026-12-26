@@ -67,6 +67,35 @@ fn counter(c: Cipher, key: &[u8], iv: &[u8], bits: i32, d: &[u8]) -> R<Vec<u8>> 
     )?);
     Ok(v)
 }
+fn key_wrap(index: usize, key: &[u8], data: &[u8], encrypt: bool) -> R<Vec<u8>> {
+    use openssl::{
+        cipher::Cipher,
+        cipher_ctx::{CipherCtx, CipherCtxFlags},
+    };
+    if !data.len().is_multiple_of(8)
+        || data.len() < if encrypt { 16 } else { 24 }
+        || data.len() > i32::MAX as usize - 8
+    {
+        return Err(bad());
+    }
+    let cipher = [
+        Cipher::aes_128_wrap(),
+        Cipher::aes_192_wrap(),
+        Cipher::aes_256_wrap(),
+    ][index];
+    let mut ctx = CipherCtx::new()?;
+    ctx.set_flags(CipherCtxFlags::FLAG_WRAP_ALLOW);
+    if encrypt {
+        ctx.encrypt_init(Some(cipher), Some(key), None)?;
+    } else {
+        ctx.decrypt_init(Some(cipher), Some(key), None)?;
+    }
+    let mut out = Vec::new();
+    ctx.cipher_update_vec(data, &mut out)?;
+    ctx.cipher_final_vec(&mut out)?;
+    Ok(out)
+}
+
 pub fn cipherBytes(
     i: &NativeCipher,
     k: &NativeCryptoKey,
@@ -74,60 +103,65 @@ pub fn cipherBytes(
     enc: bool,
 ) -> impl Future<Output = R<Vec<u8>>> + use<> {
     let (i, k) = (i.clone(), k.clone());
-    work(move || {
-        let (name, v, a, n) = &*i.0;
-        if name == "RSA-OAEP" {
-            return oaep(&k, a, &d, enc);
-        }
-        let key = k.secret()?;
-        let index = match key.len() {
-            16 => 0,
-            24 => 1,
-            32 => 2,
-            _ => return Err(bad()),
-        };
-        match name.as_str() {
-            "AES-CBC" => {
-                let c = [
-                    Cipher::aes_128_cbc(),
-                    Cipher::aes_192_cbc(),
-                    Cipher::aes_256_cbc(),
-                ][index];
-                Ok(if enc {
-                    symm::encrypt(c, key, Some(v), &d)?
-                } else {
-                    symm::decrypt(c, key, Some(v), &d)?
-                })
+    async move {
+        work(move || {
+            let (name, v, a, n) = &*i.0;
+            if name == "RSA-OAEP" {
+                return oaep(&k, a, &d, enc);
             }
-            "AES-CTR" => counter(
-                [
-                    Cipher::aes_128_ctr(),
-                    Cipher::aes_192_ctr(),
-                    Cipher::aes_256_ctr(),
-                ][index],
-                key,
-                v,
-                *n,
-                &d,
-            ),
-            "AES-GCM" => {
-                let c = [
-                    Cipher::aes_128_gcm(),
-                    Cipher::aes_192_gcm(),
-                    Cipher::aes_256_gcm(),
-                ][index];
-                let size = (*n / 8) as usize;
-                if enc {
-                    let mut tag = vec![0; size];
-                    let mut out = symm::encrypt_aead(c, key, Some(v), a, &d, &mut tag)?;
-                    out.extend(tag);
-                    Ok(out)
-                } else {
-                    let (b, tag) = d.split_at(d.len().checked_sub(size).ok_or_else(bad)?);
-                    Ok(symm::decrypt_aead(c, key, Some(v), a, b, tag)?)
+            let key = k.secret()?;
+            let index = match key.len() {
+                16 => 0,
+                24 => 1,
+                32 => 2,
+                _ => return Err(bad()),
+            };
+            match name.as_str() {
+                "AES-KW" => key_wrap(index, key, &d, enc),
+                "AES-CBC" => {
+                    let c = [
+                        Cipher::aes_128_cbc(),
+                        Cipher::aes_192_cbc(),
+                        Cipher::aes_256_cbc(),
+                    ][index];
+                    Ok(if enc {
+                        symm::encrypt(c, key, Some(v), &d)?
+                    } else {
+                        symm::decrypt(c, key, Some(v), &d)?
+                    })
                 }
+                "AES-CTR" => counter(
+                    [
+                        Cipher::aes_128_ctr(),
+                        Cipher::aes_192_ctr(),
+                        Cipher::aes_256_ctr(),
+                    ][index],
+                    key,
+                    v,
+                    *n,
+                    &d,
+                ),
+                "AES-GCM" => {
+                    let c = [
+                        Cipher::aes_128_gcm(),
+                        Cipher::aes_192_gcm(),
+                        Cipher::aes_256_gcm(),
+                    ][index];
+                    let size = (*n / 8) as usize;
+                    if enc {
+                        let mut tag = vec![0; size];
+                        let mut out = symm::encrypt_aead(c, key, Some(v), a, &d, &mut tag)?;
+                        out.extend(tag);
+                        Ok(out)
+                    } else {
+                        let (b, tag) = d.split_at(d.len().checked_sub(size).ok_or_else(bad)?);
+                        Ok(symm::decrypt_aead(c, key, Some(v), a, b, tag)?)
+                    }
+                }
+                _ => Err(bad()),
             }
-            _ => Err(bad()),
-        }
-    })
+        })
+        .await
+        .map_err(|_| bad())
+    }
 }

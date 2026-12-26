@@ -1,5 +1,5 @@
 use crate::{intl_locale::*, intl_service::*};
-pub fn nativeGetCanonicalLocales(i: &NativeIntl, tags: &[String]) -> R<Vec<String>> {
+pub fn nativeGetCanonicalLocales(i: &NativeIntl, tags: &[tsonic_runtime::Text]) -> R<Vec<String>> {
     let mut out = vec![];
     for tag in tags {
         let s = nativeLocaleTag(i, &nativeLocale(i, tag)?)?;
@@ -9,7 +9,7 @@ pub fn nativeGetCanonicalLocales(i: &NativeIntl, tags: &[String]) -> R<Vec<Strin
     }
     Ok(out)
 }
-pub fn nativeSelected(i: &NativeIntl, tags: &[String]) -> R<String> {
+pub fn nativeSelected(i: &NativeIntl, tags: &[tsonic_runtime::Text]) -> R<String> {
     let n = call!("uloc_countAvailable",()->i32,);
     for tag in nativeGetCanonicalLocales(i, tags)? {
         let id = nativeLocale(i, &tag)?;

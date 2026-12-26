@@ -4,7 +4,7 @@ pub fn nativeList(
     l: &str,
     kind: &str,
     width: &str,
-    items: &[String],
+    items: &[tsonic_runtime::Text],
 ) -> R<NativeParts> {
     let id = c(l)?;
     let mut s = 0;

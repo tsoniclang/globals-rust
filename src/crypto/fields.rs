@@ -51,6 +51,9 @@ fn encode(b: Vec<u8>) -> String {
 pub fn exportFields(k: &NativeCryptoKey) -> impl Future<Output = R<Vec<String>>> + use<> {
     let k = k.clone();
     work(move || {
+        if let Material::Secret(bytes) = &*k.1 {
+            return Ok(vec![encodeBytes(bytes, true)]);
+        }
         let p = k.public()?;
         let mut out = vec![];
         match p.id() {

@@ -31,7 +31,7 @@ impl PartialEq for NativeCryptoKey {
     }
 }
 pub(crate) fn bad() -> io::Error {
-    io::Error::other("OperationError: Invalid cryptographic input")
+    io::Error::other("ERR_INVALID_ARG_VALUE: Invalid cryptographic input")
 }
 pub(crate) fn md(name: &str) -> R<MessageDigest> {
     Ok(match name {

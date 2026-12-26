@@ -8,7 +8,7 @@ Tsonic owns argument validation, overloads, subscriptions and portable algorithm
 
 ## Values and events
 
-Portable code owns URI and base64 syntax and the state of text decoders. Rust supplies byte conversion, floating point operations and output. Console traces retain the native frames and locations, with the shared four-space `at ` prefix on each frame. The runtime owns scheduling. Timers and streams must release callbacks on cancellation and completion.
+Portable code owns URI and base64 syntax and the state of text decoders. Borrowed string slices use runtime Text elements. Rust supplies byte conversion, floating point operations and output. Console traces retain the native frames and locations, with the shared four-space `at ` prefix on each frame. The runtime owns scheduling. Timers and streams must release callbacks on cancellation and completion.
 
 ## Asynchronous operations
 
@@ -36,7 +36,7 @@ A server sets its OpenSSL session ID context before the first handshake. The con
 
 Fetch uses the network engine and a per-program idle pool with a four-second expiry, eight idle connections per origin and 64 in total. The loop clears it at shutdown. A Blob is a view over immutable bytes. Slicing shares the allocation and reading copies only the visible range. The Tsonic layer normalizes bounds and media types and checks integrity. OpenSSL digests run on the runtime worker pool.
 
-WebSocket reuses the same connection and TLS code. OpenSSL provides random bytes for the nonce and masks. The Tsonic transport owns message validation and ordering. A native frame write allocates once for its header, mask and masked bytes. Deferred callbacks use the runtime's immediate timer.
+WebSocket reuses the same connection and TLS code. OpenSSL provides random bytes for the nonce and masks. The Tsonic transport owns message validation and ordering. A native frame write allocates once for its header, mask and masked bytes. The runtime launches a WebSocket activity on the next timer turn and holds its task until socket cancellation or loop shutdown.
 
 ## Cargo features
 
@@ -50,7 +50,7 @@ The default set is empty. Enable the corresponding feature in the consuming Carg
 
 ## Web Crypto
 
-The crypto feature uses OpenSSL for key generation, key checks, derivation, signing, verification and encryption. The Tsonic layer validates usage and extractability. Each handle shares an immutable description and an OpenSSL key or zeroizing byte allocation. OpenSSL frees private keys. zeroize (MIT or Apache-2.0) clears owned secret buffers on release. Verification uses OpenSSL or its constant-time comparison. Work runs on the runtime pool.
+The crypto feature uses OpenSSL for key generation, key checks, derivation, signing, verification and encryption. The Tsonic layer validates usage and extractability. Each handle shares an immutable description and an OpenSSL key or zeroizing byte allocation. OpenSSL frees private keys. zeroize (MIT or Apache-2.0) clears owned secret buffers on release. Verification uses OpenSSL or its constant-time comparison. AES-KW uses the OpenSSL wrap ciphers without padding. Cipher failures report ERR_INVALID_ARG_VALUE. Work runs on the runtime pool.
 
 ## Date
 
