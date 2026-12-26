@@ -51,3 +51,7 @@ The default set is empty. Enable the corresponding feature in the consuming Carg
 ## Web Crypto
 
 The crypto feature uses OpenSSL for key generation, key checks, derivation, signing, verification and encryption. The Tsonic layer validates usage and extractability. Each handle shares an immutable description and an OpenSSL key or zeroizing byte allocation. OpenSSL frees private keys. zeroize (MIT or Apache-2.0) clears owned secret buffers on release. Verification uses OpenSSL or its constant-time comparison. Work runs on the runtime pool.
+
+## Date
+
+The shared calendar retains the Mojo gap and fold rules. Rust reads SystemTime and uses the host reentrant calendar functions for offsets and zone labels. Formatting uses fixed English weekday and month names.

@@ -30,3 +30,4 @@
 #[cfg(feature = "crypto")] #[path = "crypto/derive.rs"] pub mod crypto_derive;
 #[cfg(feature = "crypto")] #[path = "crypto/signature.rs"] pub mod crypto_signature;
 #[cfg(feature = "crypto")] #[path = "crypto/cipher.rs"] pub mod crypto_cipher;
+#[path = "date.rs"] pub mod date;
