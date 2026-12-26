@@ -31,3 +31,16 @@
 #[cfg(feature = "crypto")] #[path = "crypto/signature.rs"] pub mod crypto_signature;
 #[cfg(feature = "crypto")] #[path = "crypto/cipher.rs"] pub mod crypto_cipher;
 #[path = "date.rs"] pub mod date;
+#[cfg(feature = "intl")] #[path = "intl/service.rs"] pub mod intl_service;
+#[cfg(feature = "intl")] #[path = "intl/locale.rs"] pub mod intl_locale;
+#[cfg(feature = "intl")] #[path = "intl/tags.rs"] pub mod intl_tags;
+#[cfg(feature = "intl")] #[path = "intl/values.rs"] pub mod intl_values;
+#[cfg(feature = "intl")] #[path = "intl/collator.rs"] pub mod intl_collator;
+#[cfg(feature = "intl")] #[path = "intl/segmenter.rs"] pub mod intl_segmenter;
+#[cfg(feature = "intl")] #[path = "intl/display.rs"] pub mod intl_display;
+#[cfg(feature = "intl")] #[path = "intl/parts.rs"] pub mod intl_parts;
+#[cfg(feature = "intl")] #[path = "intl/numbers.rs"] pub mod intl_numbers;
+#[cfg(feature = "intl")] #[path = "intl/dates.rs"] pub mod intl_dates;
+#[cfg(feature = "intl")] #[path = "intl/lists.rs"] pub mod intl_lists;
+#[cfg(feature = "intl")] #[path = "intl/plurals.rs"] pub mod intl_plurals;
+#[cfg(feature = "intl")] #[path = "intl/relative.rs"] pub mod intl_relative;

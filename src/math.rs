@@ -102,11 +102,7 @@ pub fn nativeAtan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 pub fn nativePow(x: f64, y: f64) -> f64 {
-    if x.abs() == 1.0 && !y.is_finite() {
-        f64::NAN
-    } else {
-        x.powf(y)
-    }
+    x.powf(y)
 }
 pub fn nativeClz32(x: i32) -> i32 {
     x.leading_zeros() as i32
