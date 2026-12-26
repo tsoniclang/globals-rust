@@ -13,3 +13,7 @@ Portable code owns URI and base64 syntax and the state of text decoders. Rust su
 ## Asynchronous operations
 
 The runtime schedules program timers. A timer alone never extends the life of a program. The reference flag is observable through the handle. Immediate calls and microtasks request zero delay. A signal retains one wake until its waiter polls. Event timestamps use the same monotonic clock as performance entries. Each observer owns its undelivered entries and schedules at most one delivery at a time.
+
+## Stream codecs
+
+The stream pulls at most 64 KiB per native call. Rust retains the input until consumed. The system zlib library (zlib licence) supplies raw DEFLATE, zlib and gzip on Linux and macOS. Only HTTP decoding admits multiple gzip members. Brotli decoding uses brotli-decompressor (BSD-3-Clause or MIT), with alloc-stdlib and alloc-no-stdlib (BSD-3-Clause). Rust std provides no codec for these formats.

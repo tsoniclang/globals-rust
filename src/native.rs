@@ -8,3 +8,5 @@
 #[path = "events/wake.rs"] pub mod events_wake;
 #[path = "subscriptions/report.rs"] pub mod subscriptions_report;
 #[path = "performance/clock.rs"] pub mod performance_clock;
+#[path = "streams/compression.rs"] pub mod streams_compression;
+#[path = "streams/brotli.rs"] pub mod streams_brotli;

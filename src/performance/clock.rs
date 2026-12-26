@@ -95,6 +95,7 @@ fn append(observer: &NativeObserver, e: &Entry) {
         Ok(None)
     });
 }
+/// tsonic:loop
 pub fn nativeObserve(
     observer: &NativeObserver,
     types: &[String],
@@ -149,6 +150,7 @@ pub fn nativeTake(observer: &NativeObserver) -> NativeEntries {
         &mut observer.0.borrow_mut().pending,
     ))))
 }
+/// tsonic:loop
 pub fn nativeRecord(name: &str, kind: &str, start: f64, duration: f64, _detail: Option<String>) {
     let e = Entry {
         name: name.into(),
