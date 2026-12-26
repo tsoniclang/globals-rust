@@ -2,6 +2,9 @@
 
 This package supplies js: modules for Tsonic programs compiled to Rust. Import individual modules such as `js:text` and `js:base64`. Build with Rust 1.98.1 on Linux x64 or macOS on Apple silicon.
 
+For a source checkout, place the Rust backend at `../rust` so Cargo resolves
+`../rust/runtime`.
+
 ## Numeric differences from JavaScript
 
 | Operation | Rust behavior |
@@ -14,6 +17,14 @@ This package supplies js: modules for Tsonic programs compiled to Rust. Import i
 
 Install Rust 1.98.1 and a C toolchain. On Ubuntu 24.04 use `build-essential`.
 On Apple silicon use the Xcode Command Line Tools.
+
+Cargo enables no optional features by default. Fetch and WebSocket use
+`socket2` and OpenSSL for client connections and enable crypto. This
+package exposes no TLS server API. Crypto also works independently with
+OpenSSL. Fetch enables compression through Brotli and `libz-sys`, which
+selects a system or bundled zlib. Include notices for the dependencies
+linked into the application. This npm package ships no copies of those
+libraries.
 
 | Library | Ubuntu 24.04 | macOS on Apple silicon |
 | --- | --- | --- |

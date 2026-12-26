@@ -74,3 +74,7 @@ Neither needs a native entry.
 On Darwin an AF_UNSPEC disconnect that reports a family or argument
 error succeeds only when the peer query confirms ENOTCONN. IPv4 multicast
 TTL and loopback use the byte arguments specified by Darwin ip(4).
+
+## Shared signatures
+
+The Date constructors and UTC, unwrapKey, and the constructors in the crypto model and Intl options keep their portable argument lists, including those with more than five inputs. An internal reduction belongs in the shared source so every target exposes the same contract.
