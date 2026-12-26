@@ -64,3 +64,9 @@ Fixed ICU entry points are cached per call site. On macOS the system libicucore 
 Socket calls classify transient errors before converting failures to
 symbolic host codes. A filesystem Unix listener retains the containing
 directory and verifies the socket type, device and inode at close.
+
+### Clone and globals
+
+The public clone helper uses the language copy operation on Copyable
+values. The globals module only re-exports the portable modules.
+Neither needs a native entry.
