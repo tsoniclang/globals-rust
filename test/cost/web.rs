@@ -21,7 +21,7 @@ pub fn bench(name: &str) -> (u128, usize) {
         }
         "decode" => {
             for _ in 0..1000 {
-                assert_eq!(std::str::from_utf8(&data).unwrap(), text);
+                assert_eq!(std::str::from_utf8(&data).unwrap().to_owned(), text);
                 total += 1;
             }
         }
