@@ -1,6 +1,6 @@
 {
     "source": "globals-mojo",
-    "commit": "69d2e09bb01032ab7ba740a30cacbd452f5050fa",
+    "commit": "a8a830720ffccf02e57bbd8bead66ea1f55acc35",
     "files": [
         "src/abort.ts",
         "src/abort/handles.ts",

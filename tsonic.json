@@ -5,7 +5,6 @@
     ],
     "internal": [
         "abort/handles",
-        "crypto",
         "crypto/bytes",
         "crypto/cipher",
         "crypto/derive",

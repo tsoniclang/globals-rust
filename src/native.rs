@@ -25,3 +25,8 @@
 #[cfg(feature = "fetch")] #[path = "fetch/blob.rs"] pub mod fetch_blob;
 #[cfg(feature = "websocket")] #[path = "websocket/lifetime.rs"] pub mod websocket_lifetime;
 #[cfg(feature = "websocket")] #[path = "websocket/frames.rs"] pub mod websocket_frames;
+#[cfg(feature = "crypto")] #[path = "crypto/keys.rs"] pub mod crypto_keys;
+#[cfg(feature = "crypto")] #[path = "crypto/fields.rs"] pub mod crypto_fields;
+#[cfg(feature = "crypto")] #[path = "crypto/derive.rs"] pub mod crypto_derive;
+#[cfg(feature = "crypto")] #[path = "crypto/signature.rs"] pub mod crypto_signature;
+#[cfg(feature = "crypto")] #[path = "crypto/cipher.rs"] pub mod crypto_cipher;
