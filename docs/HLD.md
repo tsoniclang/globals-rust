@@ -31,3 +31,19 @@ socket2 (MIT or Apache-2.0) supplies nonblocking sockets. The runtime owns descr
 The OpenSSL bridge uses foreign-types and foreign-types-shared (MIT or Apache-2.0) to borrow handles for OpenSSL controls.
 
 A server sets its OpenSSL session ID context before the first handshake. The context is SHA-256 over the request and strict flags (one byte each), then the DER client authorities in configuration order. Servers sharing ticket keys can resume only under the same client authentication policy. ClientHello selection installs the selected context before OpenSSL processes resumption.
+
+## Fetch and WebSocket
+
+Fetch uses the network engine and a per-program idle pool with a four-second expiry, eight idle connections per origin and 64 in total. The loop clears it at shutdown. A Blob is a view over immutable bytes. Slicing shares the allocation and reading copies only the visible range. The Tsonic layer normalizes bounds and media types and checks integrity. OpenSSL digests run on the runtime worker pool.
+
+WebSocket reuses the same connection and TLS code. OpenSSL provides random bytes for the nonce and masks. The Tsonic transport owns message validation and ordering. A native frame write allocates once for its header, mask and masked bytes. Deferred callbacks use the runtime's immediate timer.
+
+## Cargo features
+
+The default set is empty. Enable the corresponding feature in the consuming Cargo.toml. The Rust reader checks reached native modules against Cargo metadata. The Tsonic manifest supplies the import namespace and internal module list.
+
+| Import | Cargo feature | Native dependencies |
+| --- | --- | --- |
+| js:streams compression operations | compression | libz-sys and brotli-decompressor |
+| js:fetch | fetch | socket2, OpenSSL and compression |
+| js:websocket | websocket | socket2 and OpenSSL |
