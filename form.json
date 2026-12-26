@@ -1,0 +1,18 @@
+{
+    "source": "globals-mojo",
+    "commit": "b4779c93bcde7ed0a0352eb44a53cffabe2b8337",
+    "files": [
+        "src/base64.ts",
+        "src/text.ts",
+        "src/text/base64.rules.json",
+        "src/text/base64.ts",
+        "src/text/codecs.ts",
+        "src/text/hex.ts",
+        "src/text/label.ts",
+        "src/text/singlebyte.ts",
+        "src/text/utf16.ts",
+        "src/text/utf8.ts",
+        "src/uri.ts",
+        "src/uri/component.ts"
+    ]
+}

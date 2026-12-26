@@ -1,0 +1,16 @@
+{
+    "name": "js:",
+    "targets": [
+        "rust"
+    ],
+    "internal": [
+        "text/base64",
+        "text/codecs",
+        "text/hex",
+        "text/label",
+        "text/singlebyte",
+        "text/utf16",
+        "text/utf8",
+        "uri/component"
+    ]
+}
