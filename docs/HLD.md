@@ -23,3 +23,7 @@ The stream pulls at most 64 KiB per native call. Rust retains the input until co
 The pinned Tsonic parser owns URL syntax. The host converter uses the idna crate (MIT or Apache-2.0) for nontransitional UTS 46 processing without DNS length checks. The Node wrapper retains its parameter handle across URL assignment. Replacing a query refreshes that handle and clears its mutation flag.
 
 The idna adapter uses ICU4X data and libraries under Unicode-3.0.
+
+## Network
+
+socket2 (MIT or Apache-2.0) supplies nonblocking sockets. The runtime owns descriptor waits and deadlines. A socket interrupts pending registrations before close. Address lookup runs on the runtime pool. The openssl and openssl-sys crates (Apache-2.0 or MIT) use the host OpenSSL 3 library (Apache-2.0). OpenSSL owns TLS, certificate checks and negotiation. Tsonic owns connection policy, HTTP framing and backpressure. HTTP body decoding uses the stream codecs.

@@ -7,6 +7,7 @@
         "abort/handles",
         "events/wake",
         "intl/icu",
+        "network/address",
         "performance",
         "performance/clock",
         "streams/branches",
