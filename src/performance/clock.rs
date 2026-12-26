@@ -37,7 +37,7 @@ impl PartialEq for NativeEntries {
     }
 }
 thread_local! {
- static CLOCK:(Instant,SystemTime)=(Instant::now(),SystemTime::now());
+ static CLOCK:(Instant,SystemTime,Duration)=(Instant::now(),SystemTime::now(),wait::idle_time());
  static HISTORY:NativeEntries=Default::default();
  static ACTIVE:RefCell<Vec<NativeObserver>>=Default::default();
 }
@@ -195,4 +195,9 @@ pub fn nativeStart(source: &NativeEntries, index: u32) -> io::Result<f64> {
 }
 pub fn nativeDuration(source: &NativeEntries, index: u32) -> io::Result<f64> {
     field(source, index, |e| e.duration)
+}
+
+// The usage sample and nativeNow have the same origin.
+pub fn elapsedAndIdle() -> (Duration, Duration) {
+    CLOCK.with(|c| (c.0.elapsed(), wait::idle_time().saturating_sub(c.2)))
 }
