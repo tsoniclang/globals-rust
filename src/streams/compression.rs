@@ -1,51 +1,16 @@
-use std::{
-    cell::RefCell,
-    ffi::{c_char, c_void},
-    io,
-    rc::Rc,
+use libz_sys::{
+    deflate, deflateEnd, deflateInit2_, inflate, inflateEnd, inflateInit2_, inflateReset, voidpf,
+    z_stream as Stream, zlibVersion,
 };
+use std::{cell::RefCell, io, ptr::null_mut, rc::Rc};
 
-// z_stream on the two LP64 hosts. zlib checks its size at initialization.
-#[repr(C)]
-struct Stream {
-    input: *const u8,
-    available: u32,
-    total_in: u64,
-    output: *mut u8,
-    space: u32,
-    total_out: u64,
-    message: *const c_char,
-    state: *mut c_void,
-    allocate: *mut c_void,
-    free: *mut c_void,
-    opaque: *mut c_void,
-    kind: i32,
-    checksum: u64,
-    reserved: u64,
+unsafe extern "C" fn allocate(_: voidpf, count: u32, size: u32) -> voidpf {
+    // calloc checks the product and returns null on allocation failure.
+    unsafe { libc::calloc(count as usize, size as usize) }
 }
-#[cfg_attr(
-    target_os = "linux",
-    link(name = "libz.so.1", kind = "dylib", modifiers = "+verbatim")
-)]
-#[cfg_attr(target_os = "macos", link(name = "z"))]
-unsafe extern "C" {
-    fn zlibVersion() -> *const c_char;
-    fn inflateInit2_(s: *mut Stream, window: i32, v: *const c_char, size: i32) -> i32;
-    fn deflateInit2_(
-        s: *mut Stream,
-        level: i32,
-        method: i32,
-        window: i32,
-        memory: i32,
-        strategy: i32,
-        v: *const c_char,
-        size: i32,
-    ) -> i32;
-    fn inflate(s: *mut Stream, flush: i32) -> i32;
-    fn deflate(s: *mut Stream, flush: i32) -> i32;
-    fn inflateReset(s: *mut Stream) -> i32;
-    fn inflateEnd(s: *mut Stream) -> i32;
-    fn deflateEnd(s: *mut Stream) -> i32;
+unsafe extern "C" fn release(_: voidpf, p: voidpf) {
+    // zlib passes back a block from allocate exactly once.
+    unsafe { libc::free(p) }
 }
 struct Codec {
     stream: Box<Stream>,
@@ -80,8 +45,22 @@ pub fn nativeCodec(window: i32, decompress: bool, members: bool) -> io::Result<N
         return Err(io::Error::other("Multiple members require a gzip decoder"));
     }
     let size = size_of::<Stream>() as i32;
-    // SAFETY: all fields are raw pointers or integers. Null allocator hooks select zlib defaults.
-    let mut stream = Box::new(unsafe { std::mem::zeroed::<Stream>() });
+    let mut stream = Box::new(Stream {
+        next_in: null_mut(),
+        avail_in: 0,
+        total_in: 0,
+        next_out: null_mut(),
+        avail_out: 0,
+        total_out: 0,
+        msg: null_mut(),
+        state: null_mut(),
+        zalloc: allocate,
+        zfree: release,
+        opaque: null_mut(),
+        data_type: 0,
+        adler: 0,
+        reserved: 0,
+    });
     // SAFETY: the version pointer comes from this library and the boxed stream stays in place.
     let status = unsafe {
         if decompress {
@@ -107,13 +86,13 @@ pub fn nativeCodec(window: i32, decompress: bool, members: bool) -> io::Result<N
 }
 pub fn nativePut(codec: &NativeCodec, data: Vec<u8>, finish: bool) -> io::Result<()> {
     let mut c = codec.0.borrow_mut();
-    if c.stream.available != 0 {
+    if c.stream.avail_in != 0 {
         return Err(io::Error::other("Unconsumed compressed input"));
     }
-    c.stream.available = data.len().try_into().map_err(io::Error::other)?;
+    c.stream.avail_in = data.len().try_into().map_err(io::Error::other)?;
     c.input = data;
     c.finish = finish;
-    c.stream.input = c.input.as_ptr();
+    c.stream.next_in = c.input.as_mut_ptr();
     Ok(())
 }
 pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
@@ -122,7 +101,7 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
     let block = &mut c.block;
     loop {
         if c.ended {
-            if s.available == 0 {
+            if s.avail_in == 0 {
                 return Ok(None);
             }
             if !c.members {
@@ -134,9 +113,9 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
             }
             c.ended = false;
         }
-        s.output = block.as_mut_ptr();
-        s.space = block.len() as u32;
-        let before = s.available;
+        s.next_out = block.as_mut_ptr();
+        s.avail_out = block.len() as u32;
+        let before = s.avail_in;
         // SAFETY: input remains owned by Codec and the output slice is exclusive for this call.
         let status = unsafe {
             if c.decode {
@@ -145,7 +124,7 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
                 deflate(s, if c.finish { 4 } else { 0 })
             }
         };
-        s.output = std::ptr::null_mut();
+        s.next_out = std::ptr::null_mut();
         match status {
             1 => c.ended = true,
             0 | -5 => (),
@@ -156,11 +135,11 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
                 )));
             }
         }
-        if s.space < block.len() as u32 {
-            let used = block.len() - s.space as usize;
+        if s.avail_out < block.len() as u32 {
+            let used = block.len() - s.avail_out as usize;
             return Ok(Some(block[..used].to_vec()));
         }
-        if c.ended || s.available < before {
+        if c.ended || s.avail_in < before {
             continue;
         }
         if c.finish {

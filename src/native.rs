@@ -13,3 +13,8 @@
 #[path = "intl/icu.rs"] pub mod intl_icu;
 #[path = "url/host.rs"] pub mod url_host;
 #[path = "network/address.rs"] pub mod network_address;
+#[path = "network/socket.rs"] pub mod network_socket;
+#[path = "network/tls.rs"] pub mod network_tls;
+#[path = "network/context.rs"] pub mod network_context;
+#[path = "network/framing.rs"] pub mod network_framing;
+#[path = "network/pool.rs"] pub mod network_pool;

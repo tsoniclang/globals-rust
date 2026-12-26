@@ -16,7 +16,7 @@ The runtime schedules program timers. A timer alone never extends the life of a 
 
 ## Stream codecs
 
-The stream pulls at most 64 KiB per native call. Rust retains the input until consumed. The system zlib library (zlib licence) supplies raw DEFLATE, zlib and gzip on Linux and macOS. Only HTTP decoding admits multiple gzip members. Brotli decoding uses brotli-decompressor (BSD-3-Clause or MIT), with alloc-stdlib and alloc-no-stdlib (BSD-3-Clause). Rust std provides no codec for these formats.
+The stream pulls at most 64 KiB per native call. Rust retains the input until consumed. libz-sys (MIT or Apache-2.0) links zlib on the host or builds its included copy. The zlib library (zlib licence) supplies raw DEFLATE, zlib and gzip on Linux and macOS. Only HTTP decoding admits multiple gzip members. Brotli decoding uses brotli-decompressor (BSD-3-Clause or MIT), with alloc-stdlib and alloc-no-stdlib (BSD-3-Clause). Rust std provides no codec for these formats.
 
 ## URLs
 
@@ -27,3 +27,5 @@ The idna adapter uses ICU4X data and libraries under Unicode-3.0.
 ## Network
 
 socket2 (MIT or Apache-2.0) supplies nonblocking sockets. The runtime owns descriptor waits and deadlines. A socket interrupts pending registrations before close. Address lookup runs on the runtime pool. The openssl and openssl-sys crates (Apache-2.0 or MIT) use the host OpenSSL 3 library (Apache-2.0). OpenSSL owns TLS, certificate checks and negotiation. Tsonic owns connection policy, HTTP framing and backpressure. HTTP body decoding uses the stream codecs.
+
+The OpenSSL bridge uses foreign-types and foreign-types-shared (MIT or Apache-2.0) to borrow handles for OpenSSL controls.
