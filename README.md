@@ -18,12 +18,12 @@ For `js:fetch`, add `--features fetch` to the `cargo add` command.
 
 | Import | Cargo feature | Native dependencies |
 | --- | --- | --- |
-| js:url | url | idna |
+| `js:url`, or `URL` and `URLSearchParams` from `js:globals` | url | idna |
 | js:intl | intl | libloading and host ICU |
-| js:crypto | crypto | OpenSSL and zeroize |
-| js:streams compression operations | compression | libz-sys and brotli-decompressor |
-| js:fetch | fetch | idna, socket2, OpenSSL, crypto and compression |
-| js:websocket | websocket | idna, socket2, OpenSSL and crypto |
+| `js:crypto`, or `crypto` from `js:globals` | crypto | OpenSSL and zeroize |
+| `js:streams` for compression, or `CompressionStream` and `DecompressionStream` from `js:globals` | compression | libz-sys and brotli-decompressor |
+| `js:fetch`, or `fetch`, `Request`, `Response`, `Blob` and `File` from `js:globals` | fetch | idna, socket2, OpenSSL, crypto and compression |
+| `js:websocket`, or `WebSocket` from `js:globals` | websocket | idna, socket2, OpenSSL and crypto |
 
 Fetch and WebSocket include the URL feature. Intl loads the host ICU libraries independently of URL processing.
 
