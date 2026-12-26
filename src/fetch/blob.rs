@@ -1,7 +1,7 @@
 use std::sync::Arc;
 #[derive(Clone)]
 pub struct NativeBlob {
-    data: Arc<[u8]>,
+    data: Arc<Vec<u8>>,
     start: usize,
     end: usize,
     media: String,
@@ -14,11 +14,11 @@ impl PartialEq for NativeBlob {
             && self.media == b.media
     }
 }
-pub fn storeBytes(data: &[u8], media: &str) -> NativeBlob {
+pub fn storeBytes(data: Vec<u8>, media: &str) -> NativeBlob {
     NativeBlob {
-        data: data.into(),
         start: 0,
         end: data.len(),
+        data: Arc::new(data),
         media: media.to_owned(),
     }
 }
