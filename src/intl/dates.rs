@@ -3,8 +3,8 @@ use crate::{
     intl_service::*,
 };
 struct Dates {
-    single: Handle,
-    range: Handle,
+    single: Handle<DateFormat>,
+    range: Handle<DateRange>,
     zone: String,
     cycle: Option<String>,
     locale: String,
@@ -24,7 +24,7 @@ fn zone(z: Option<String>) -> R<String> {
     let mut system = 0;
     let name = wide(|p, n, s| {
         Ok(
-            call!("ucal_getCanonicalTimeZoneID",(U,i32,B,i32,*mut i8,S)->i32,input.as_ptr(),input.len()as i32,p,n,&mut system,s),
+            call!("ucal_getCanonicalTimeZoneID",(U,i32,B,i32,*mut i8,S)->i32,input.as_ptr(),length(input.len())?,p,n,&mut system,s),
         )
     })?;
     if system == 0 {
@@ -58,10 +58,12 @@ fn cycle(pattern: &str) -> Option<String> {
 }
 fn best(id: C, spec: &str) -> R<Vec<u16>> {
     let mut s = 0;
-    let h = Handle::new(call!("udatpg_open",(C,S)->P,id,&mut s), s, "udatpg_close")?;
+    let h = Handle::<Patterns>::open(|| Ok((call!("udatpg_open",(C,S)->P,id,&mut s), s)))?;
     let a = u(spec);
     Ok(u(&wide(|p, n, s| {
-        Ok(call!("udatpg_getBestPattern",(P,U,i32,B,i32,S)->i32,h.0,a.as_ptr(),a.len()as i32,p,n,s))
+        Ok(
+            call!("udatpg_getBestPattern",(P,U,i32,B,i32,S)->i32,h.ptr(),a.as_ptr(),length(a.len())?,p,n,s),
+        )
     })?))
 }
 fn dates(locale: &str, z: Option<String>, d: i32, t: i32, spec: &str) -> R<NativeDate> {
@@ -74,24 +76,27 @@ fn dates(locale: &str, z: Option<String>, d: i32, t: i32, spec: &str) -> R<Nativ
         (-2, -2, best(id.as_ptr(), spec)?)
     };
     let mut s = 0;
-    let single = Handle::new(
-        call!("udat_open",(i32,i32,C,U,i32,U,i32,S)->P,t,d,id.as_ptr(),tz.as_ptr(),tz.len()as i32,a.as_ptr(),a.len()as i32,&mut s),
-        s,
-        "udat_close",
-    )?;
-    let pattern = wide(|p, n, s| Ok(call!("udat_toPattern",(P,i8,B,i32,S)->i32,single.0,0,p,n,s)))?;
+    let single = Handle::<DateFormat>::open(|| {
+        Ok((
+            call!("udat_open",(i32,i32,C,U,i32,U,i32,S)->P,t,d,id.as_ptr(),tz.as_ptr(),length(tz.len())?,a.as_ptr(),length(a.len())?,&mut s),
+            s,
+        ))
+    })?;
+    let pattern =
+        wide(|p, n, s| Ok(call!("udat_toPattern",(P,i8,B,i32,S)->i32,single.ptr(),0,p,n,s)))?;
     let units = u(&pattern);
     let sk = u(&wide(|p, n, s| {
         Ok(
-            call!("udatpg_getSkeleton",(P,U,i32,B,i32,S)->i32,null_mut(),units.as_ptr(),units.len()as i32,p,n,s),
+            call!("udatpg_getSkeleton",(P,U,i32,B,i32,S)->i32,null_mut(),units.as_ptr(),length(units.len())?,p,n,s),
         )
     })?);
     s = 0;
-    let range = Handle::new(
-        call!("udtitvfmt_open",(C,U,i32,U,i32,S)->P,id.as_ptr(),sk.as_ptr(),sk.len()as i32,tz.as_ptr(),tz.len()as i32,&mut s),
-        s,
-        "udtitvfmt_close",
-    )?;
+    let range = Handle::<DateRange>::open(|| {
+        Ok((
+            call!("udtitvfmt_open",(C,U,i32,U,i32,S)->P,id.as_ptr(),sk.as_ptr(),length(sk.len())?,tz.as_ptr(),length(tz.len())?,&mut s),
+            s,
+        ))
+    })?;
     Ok(NativeDate(Rc::new(Dates {
         single,
         range,
@@ -125,7 +130,7 @@ pub fn nativeSystem(h: &NativeDate) -> R<String> {
     crate::intl_tags::nativeSystem(&crate::intl_icu::intl(), &h.0.locale)
 }
 pub fn nativeCalendar(h: &NativeDate) -> R<String> {
-    let owner = call!("udat_getCalendar",(P)->P,h.0.single.0);
+    let owner = call!("udat_getCalendar",(P)->P,h.0.single.ptr());
     if owner.is_null() {
         return Err(bad());
     }
@@ -148,19 +153,15 @@ fn time(t: i64) -> R<f64> {
 }
 pub fn nativeFormat(h: &NativeDate, t: i64) -> R<NativeParts> {
     let mut s = 0;
-    let it = Handle::new(
-        call!("ufieldpositer_open",(S)->P,&mut s),
-        s,
-        "ufieldpositer_close",
-    )?;
+    let it = Handle::<Positions>::open(|| Ok((call!("ufieldpositer_open",(S)->P,&mut s), s)))?;
     let v = time(t)?;
     let text = wide(|p, n, s| {
-        Ok(call!("udat_formatForFields",(P,f64,B,i32,P,S)->i32,h.0.single.0,v,p,n,it.0,s))
+        Ok(call!("udat_formatForFields",(P,f64,B,i32,P,S)->i32,h.0.single.ptr(),v,p,n,it.ptr(),s))
     })?;
     let mut fields = vec![];
     loop {
         let (mut a, mut b) = (0, 0);
-        let id = call!("ufieldpositer_next",(P,S,S)->i32,it.0,&mut a,&mut b);
+        let id = call!("ufieldpositer_next",(P,S,S)->i32,it.ptr(),&mut a,&mut b);
         if id < 0 {
             break;
         }
@@ -169,10 +170,10 @@ pub fn nativeFormat(h: &NativeDate, t: i64) -> R<NativeParts> {
     Format::simple(1, false).split(&u(&text), &fields)
 }
 pub fn nativeRange(h: &NativeDate, a: i64, b: i64) -> R<NativeParts> {
-    let r = result("udtitvfmt")?;
+    let r = result::<DateValue>()?;
     let mut s = 0;
     let (a, b) = (time(a)?, time(b)?);
-    call!("udtitvfmt_formatToResult",(P,f64,f64,P,S)->(),h.0.range.0,a,b,r.0,&mut s);
+    call!("udtitvfmt_formatToResult",(P,f64,f64,P,S)->(),h.0.range.ptr(),a,b,r.ptr(),&mut s);
     ok(s)?;
-    Format::simple(1, true).formatted("udtitvfmt", &r)
+    Format::simple(1, true).formatted(&r)
 }

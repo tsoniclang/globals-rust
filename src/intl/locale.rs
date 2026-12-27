@@ -53,18 +53,17 @@ pub fn nativeLikely(i: &NativeIntl, l: &str, add: bool) -> R<String> {
 }
 pub fn nativeKeyword(_: &NativeIntl, l: &str, key: &str) -> R<Option<String>> {
     let mut s = 0;
-    let id = Handle::new(
-        call!("ulocale_openForLocaleID",(C,i32,S)->P,l.as_ptr().cast(),l.len()as i32,&mut s),
-        s,
-        "ulocale_close",
-    )?;
+    let id = Handle::<Locale>::open(|| {
+        Ok((
+            call!("ulocale_openForLocaleID",(C,i32,S)->P,l.as_ptr().cast(),length(l.len())?,&mut s),
+            s,
+        ))
+    })?;
     let v = text(|p, n, s| {
-        let size = call!("ulocale_getUnicodeKeywordValue",(P,C,i32,A,i32,S)->i32,id.0,key.as_ptr().cast(),key.len()as i32,p,n,s);
+        let size = call!("ulocale_getUnicodeKeywordValue",(P,C,i32,A,i32,S)->i32,id.ptr(),key.as_ptr().cast(),length(key.len())?,p,n,s);
         // ICU returns illegal argument for an absent keyword. s points at text's status.
-        unsafe {
-            if size == 0 && *s == 1 {
-                *s = 0
-            }
+        if size == 0 && *s == 1 {
+            *s = 0
         }
         Ok(size)
     })?;

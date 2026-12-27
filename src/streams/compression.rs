@@ -1,13 +1,18 @@
 use libz_sys::{
     deflate, deflateEnd, deflateInit2_, inflate, inflateEnd, inflateInit2_, inflateReset, voidpf,
-    z_stream as Stream, zlibVersion,
+    z_stream as Stream,
 };
 use std::{cell::RefCell, io, ptr::null_mut, rc::Rc};
 
-unsafe extern "C" fn allocate(_: voidpf, count: u32, size: u32) -> voidpf {
-    // calloc checks the product and returns null on allocation failure.
-    unsafe { libc::calloc(count as usize, size as usize) }
+unsafe extern "C" {
+    safe fn calloc(count: usize, size: usize) -> voidpf;
+    safe fn zlibVersion() -> *const std::ffi::c_char;
 }
+extern "C" fn allocate(_: voidpf, count: u32, size: u32) -> voidpf {
+    // calloc checks the product and returns null on allocation failure.
+    calloc(count as usize, size as usize)
+}
+// Only a live allocation from this codec may be released.
 unsafe extern "C" fn release(_: voidpf, p: voidpf) {
     // zlib passes back a block from allocate exactly once.
     unsafe { libc::free(p) }
@@ -24,11 +29,11 @@ struct Codec {
 impl Drop for Codec {
     fn drop(&mut self) {
         // SAFETY: only a successful init constructs Codec. The stream address is stable until drop.
-        unsafe {
+        {
             if self.decode {
-                inflateEnd(&mut *self.stream);
+                unsafe { inflateEnd(&mut *self.stream) };
             } else {
-                deflateEnd(&mut *self.stream);
+                unsafe { deflateEnd(&mut *self.stream) };
             }
         }
     }
@@ -62,11 +67,12 @@ pub fn nativeCodec(window: i32, decompress: bool, members: bool) -> io::Result<N
         reserved: 0,
     });
     // SAFETY: the version pointer comes from this library and the boxed stream stays in place.
-    let status = unsafe {
+    let version = zlibVersion();
+    let status = {
         if decompress {
-            inflateInit2_(&mut *stream, window, zlibVersion(), size)
+            unsafe { inflateInit2_(&mut *stream, window, version, size) }
         } else {
-            deflateInit2_(&mut *stream, -1, 8, window, 8, 0, zlibVersion(), size)
+            unsafe { deflateInit2_(&mut *stream, -1, 8, window, 8, 0, version, size) }
         }
     };
     if status != 0 {
@@ -117,14 +123,17 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
         s.avail_out = block.len() as u32;
         let before = s.avail_in;
         // SAFETY: input remains owned by Codec and the output slice is exclusive for this call.
-        let status = unsafe {
+        let status = {
             if c.decode {
-                inflate(s, 0)
+                unsafe { inflate(s, 0) }
             } else {
-                deflate(s, if c.finish { 4 } else { 0 })
+                unsafe { deflate(s, if c.finish { 4 } else { 0 }) }
             }
         };
         s.next_out = std::ptr::null_mut();
+        if s.avail_in > before || s.avail_out as usize > block.len() {
+            return Err(io::Error::other("Z_STREAM_ERROR: invalid zlib extent"));
+        }
         match status {
             1 => c.ended = true,
             0 | -5 => (),
@@ -147,4 +156,20 @@ pub fn nativeNext(codec: &NativeCodec) -> io::Result<Option<Vec<u8>>> {
         }
         return Ok(None);
     }
+}
+
+#[test]
+fn gzip_round_trip() -> io::Result<()> {
+    fn convert(input: Vec<u8>, decode: bool) -> io::Result<Vec<u8>> {
+        let codec = nativeCodec(31, decode, decode)?;
+        nativePut(&codec, input, true)?;
+        let mut result = Vec::new();
+        while let Some(chunk) = nativeNext(&codec)? {
+            result.extend(chunk)
+        }
+        Ok(result)
+    }
+    let original = vec![42; 131073];
+    assert_eq!(convert(convert(original.clone(), false)?, true)?, original);
+    Ok(())
 }

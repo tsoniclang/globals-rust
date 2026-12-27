@@ -6,16 +6,18 @@ pub fn nativeNow() -> i64 {
     }
 }
 fn parts(s: i64, utc: bool) -> libc::tm {
-    // Both host functions write one tm in caller storage for Date's bounded range.
-    unsafe {
-        let mut t = std::mem::zeroed();
-        if utc {
-            libc::gmtime_r(&s, &mut t);
-        } else {
-            libc::localtime_r(&s, &mut t);
-        }
-        t
+    let mut t = std::mem::MaybeUninit::uninit();
+    // A non-null return initializes this exact record for the given second.
+    let out = if utc {
+        unsafe { libc::gmtime_r(&s, t.as_mut_ptr()) }
+    } else {
+        unsafe { libc::localtime_r(&s, t.as_mut_ptr()) }
+    };
+    if out.is_null() {
+        // Preserve the zero offset fallback outside the host calendar range.
+        return unsafe { std::mem::zeroed() };
     }
+    unsafe { t.assume_init() }
 }
 fn offset(s: i64) -> i64 {
     parts(s, false).tm_gmtoff

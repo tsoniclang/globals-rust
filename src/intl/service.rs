@@ -51,9 +51,9 @@ fn load() -> Option<Api> {
             }
         };
         // Fixed host library names only. Both components must have the same major.
-        unsafe {
-            if let Ok(a) = Library::new(path("uc"))
-                && let Ok(b) = Library::new(path("i18n"))
+        {
+            if let Ok(a) = unsafe { Library::new(path("uc")) }
+                && let Ok(b) = unsafe { Library::new(path("i18n")) }
             {
                 return Some(Api(a, Some(b), n));
             }
@@ -83,26 +83,20 @@ fn missing() -> std::io::Error {
     let help = "Install ICU 74 or later (libicu74 on Ubuntu 24.04)";
     std::io::Error::other(format!("ERR_ICU_MISSING: {help}"))
 }
+// The caller supplies the exact ABI of this ICU symbol.
 pub(crate) unsafe fn lookup<T: Copy>(name: &str) -> R<T> {
     static API: OnceLock<Option<Api>> = OnceLock::new();
-    let api = API
-        .get_or_init(load)
-        .as_ref()
-        .ok_or_else(missing)?;
+    let api = API.get_or_init(load).as_ref().ok_or_else(missing)?;
     // The caller specifies the exact C type. The library stays loaded.
-    unsafe {
-        if let Some(b) = &api.1 {
-            let key = format!("{name}_{}", api.2);
-            return b
-                .get::<T>(key.as_bytes())
-                .or_else(|_| api.0.get::<T>(key.as_bytes()))
-                .map(|v| *v)
-                .map_err(|_| missing());
-        }
-        api.0
-            .get::<T>(name.as_bytes())
-            .or_else(|_| api.0.get::<T>(format!("{name}_{}", api.2).as_bytes()))
-            .map(|v| *v)
+    let get = |lib: &Library, key: &str| unsafe { lib.get::<T>(key.as_bytes()) }.map(|v| *v);
+    if let Some(b) = &api.1 {
+        let key = format!("{name}_{}", api.2);
+        get(b, &key)
+            .or_else(|_| get(&api.0, &key))
+            .map_err(|_| missing())
+    } else {
+        get(&api.0, name)
+            .or_else(|_| get(&api.0, &format!("{name}_{}", api.2)))
             .map_err(|_| missing())
     }
 }
@@ -123,52 +117,138 @@ macro_rules! call {
  unsafe{f($($arg),*)}
 }}}
 pub(crate) use call;
-pub(crate) struct Handle(pub P, unsafe extern "C" fn(P));
-impl Handle {
-    pub fn new(p: P, s: i32, end: &str) -> R<Self> {
-        // The close operation matches the constructor at each call site.
-        let close = unsafe { lookup(end)? };
-        if p.is_null() {
-            return Err(bad());
+type Close = unsafe extern "C" fn(P);
+pub(crate) trait Kind {
+    fn close() -> R<Close>;
+}
+pub(crate) trait Formatted: Kind {
+    const PREFIX: &'static str;
+}
+macro_rules! owner {
+    ($kind:ident,$end:literal) => {
+        pub(crate) enum $kind {}
+        impl Kind for $kind {
+            fn close() -> R<Close> {
+                static CLOSE: OnceLock<Close> = OnceLock::new();
+                if let Some(f) = CLOSE.get() {
+                    return Ok(*f);
+                }
+                // Every ICU destructor below accepts just the owned object.
+                let f = unsafe { lookup($end)? };
+                Ok(*CLOSE.get_or_init(|| f))
+            }
         }
-        let out = Self(p, close);
-        ok(s)?;
-        Ok(out)
+    };
+}
+owner!(Collator, "ucol_close");
+owner!(DisplayNames, "uldn_close");
+owner!(Patterns, "udatpg_close");
+owner!(Relative, "ureldatefmt_close");
+owner!(DateFormat, "udat_close");
+owner!(DateRange, "udtitvfmt_close");
+owner!(Positions, "ufieldpositer_close");
+owner!(Resource, "ures_close");
+owner!(PluralRules, "uplrules_close");
+owner!(Enumeration, "uenum_close");
+owner!(NumberSystem, "unumsys_close");
+owner!(Locale, "ulocale_close");
+owner!(NumberFormat, "unumf_close");
+owner!(RangeFormat, "unumrf_close");
+owner!(Breaks, "ubrk_close");
+owner!(ListFormat, "ulistfmt_close");
+owner!(Position, "ucfpos_close");
+owner!(LocaleBuilder, "ulocbld_close");
+owner!(SingleValue, "unumf_closeResult");
+impl Formatted for SingleValue {
+    const PREFIX: &'static str = "unumf";
+}
+owner!(RangeValue, "unumrf_closeResult");
+impl Formatted for RangeValue {
+    const PREFIX: &'static str = "unumrf";
+}
+owner!(DateValue, "udtitvfmt_closeResult");
+impl Formatted for DateValue {
+    const PREFIX: &'static str = "udtitvfmt";
+}
+owner!(ListValue, "ulistfmt_closeResult");
+impl Formatted for ListValue {
+    const PREFIX: &'static str = "ulistfmt";
+}
+owner!(RelativeValue, "ureldatefmt_closeResult");
+impl Formatted for RelativeValue {
+    const PREFIX: &'static str = "ureldatefmt";
+}
+
+pub(crate) struct Handle<K>(std::ptr::NonNull<K>, Close);
+impl<K: Kind> Handle<K> {
+    pub fn ptr(&self) -> P {
+        self.0.as_ptr().cast()
+    }
+    pub fn open(make: impl FnOnce() -> R<(P, i32)>) -> R<Self> {
+        // Bind the destructor before acquiring a handle, even on partial installations.
+        let close = K::close()?;
+        let (raw, status) = make()?;
+        let owner = Self(std::ptr::NonNull::new(raw.cast()).ok_or_else(bad)?, close);
+        ok(status)?;
+        Ok(owner)
     }
 }
-impl Drop for Handle {
+impl<K> Drop for Handle<K> {
     fn drop(&mut self) {
-        // Single owner of the live ICU object.
-        unsafe { (self.1)(self.0) }
+        // Each kind supplies its own destructor, including on a failed status.
+        unsafe { (self.1)(self.0.as_ptr().cast()) }
     }
 }
-pub(crate) fn wide(mut f: impl FnMut(B, i32, S) -> R<i32>) -> R<String> {
-    let mut v = vec![0u16; 128];
+pub(crate) fn length(n: usize) -> R<i32> {
+    i32::try_from(n).map_err(|_| bad())
+}
+// ICU may return a size or a warning even when a request writes no
+// output. Keep the short scratch buffer on the stack and expose only
+// the checked prefix. Retry with room for a terminator on overflow.
+fn output<T: Copy + Default>(
+    mut fill: impl FnMut(*mut T, i32, &mut i32) -> R<i32>,
+    decode: impl Fn(&[T]) -> String,
+) -> R<String> {
+    let mut local = [T::default(); 128];
+    let mut large = Vec::new();
     loop {
-        let mut s = 0;
-        let n = f(v.as_mut_ptr(), v.len() as i32, &mut s)?;
-        if s == 15 && n >= v.len() as i32 {
-            v.resize(n as usize + 1, 0);
+        let v: &mut [T] = if large.is_empty() {
+            &mut local
+        } else {
+            &mut large
+        };
+        let capacity = length(v.len())?;
+        let mut status = 0;
+        let n = fill(v.as_mut_ptr(), capacity, &mut status)?;
+        if status == 15 && n >= capacity {
+            let needed = n.checked_add(1).ok_or_else(bad)?;
+            large.resize(needed as usize, T::default());
             continue;
         }
-        ok(s)?;
-        return Ok(String::from_utf16_lossy(
-            v.get(..n as usize).ok_or_else(bad)?,
-        ));
+        ok(status)?;
+        return Ok(decode(v.get(..n as usize).ok_or_else(bad)?));
     }
 }
-pub(crate) fn text(mut f: impl FnMut(A, i32, S) -> R<i32>) -> R<String> {
-    let mut v = vec![0u8; 128];
-    loop {
-        let mut s = 0;
-        let n = f(v.as_mut_ptr().cast(), v.len() as i32, &mut s)?;
-        if s == 15 && n >= v.len() as i32 {
-            v.resize(n as usize + 1, 0);
-            continue;
-        }
-        ok(s)?;
-        return Ok(String::from_utf8_lossy(v.get(..n as usize).ok_or_else(bad)?).into_owned());
-    }
+pub(crate) fn wide(f: impl FnMut(B, i32, &mut i32) -> R<i32>) -> R<String> {
+    output(f, String::from_utf16_lossy)
+}
+pub(crate) fn text(mut f: impl FnMut(A, i32, &mut i32) -> R<i32>) -> R<String> {
+    output(
+        |p: *mut u8, n, s| f(p.cast(), n, s),
+        |v| String::from_utf8_lossy(v).into_owned(),
+    )
+}
+#[test]
+fn invalid_icu_extent_is_rejected() {
+    assert!(wide(|_, _, _| Ok(-1)).is_err());
+    assert!(text(|_, cap, _| Ok(cap + 1)).is_err());
+    assert!(
+        wide(|_, _, s| {
+            *s = 15;
+            Ok(i32::MAX)
+        })
+        .is_err()
+    );
 }
 pub(crate) fn style(s: &str) -> i32 {
     match s {
@@ -176,4 +256,30 @@ pub(crate) fn style(s: &str) -> i32 {
         "short" => 1,
         _ => 2,
     }
+}
+
+#[test]
+fn handle_needs_close_and_releases_failed_open() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static RELEASED: AtomicUsize = AtomicUsize::new(0);
+    enum Missing {}
+    impl Kind for Missing {
+        fn close() -> R<Close> {
+            Err(missing())
+        }
+    }
+    assert!(Handle::<Missing>::open(|| panic!("opened before binding close")).is_err());
+
+    enum Present {}
+    extern "C" fn release(_: P) {
+        RELEASED.fetch_add(1, Ordering::Relaxed);
+    }
+    impl Kind for Present {
+        fn close() -> R<Close> {
+            Ok(release)
+        }
+    }
+    let mut slot = 0u8;
+    assert!(Handle::<Present>::open(|| Ok((std::ptr::from_mut(&mut slot).cast(), 1))).is_err());
+    assert_eq!(RELEASED.load(Ordering::Relaxed), 1);
 }

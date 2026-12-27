@@ -30,13 +30,9 @@ pub fn nativeUnit(h: &NativeParts, i: u32) -> R<Option<String>> {
 pub fn nativeSource(h: &NativeParts, i: u32) -> R<Option<String>> {
     Ok(h.0.get(i as usize).ok_or_else(bad)?.source.clone())
 }
-pub(crate) fn result(prefix: &str) -> R<Handle> {
+pub(crate) fn result<K: Formatted>() -> R<Handle<K>> {
     let mut s = 0;
-    Handle::new(
-        call!(&format!("{prefix}_openResult"),(S)->P,&mut s),
-        s,
-        &format!("{prefix}_closeResult"),
-    )
+    Handle::open(|| Ok((call!(&format!("{}_openResult",K::PREFIX),(S)->P,&mut s), s)))
 }
 pub(crate) type Field = (i32, i32, i32, i32);
 pub(crate) struct Format<'a> {
@@ -79,11 +75,15 @@ impl Format<'_> {
     pub fn split(&self, v: &[u16], fields: &[Field]) -> R<NativeParts> {
         let mut out = vec![];
         let mut at = 0;
-        while at < v.len() as i32 {
-            let (mut stop, mut id, mut side, mut width) = (v.len() as i32, -1, -1, i32::MAX);
+        let end = length(v.len())?;
+        while at < end {
+            let (mut stop, mut id, mut side, mut width) = (end, -1, -1, i32::MAX);
             for &(cat, k, a, b) in fields {
                 if cat != self.category && cat != if self.category == 1 { 4101 } else { 4098 } {
                     continue;
+                }
+                if a < 0 || b < a || b > end {
+                    return Err(bad());
                 }
                 if a > at {
                     stop = stop.min(a)
@@ -125,10 +125,13 @@ impl Format<'_> {
         }
         Ok(NativeParts(Rc::new(out)))
     }
-    pub fn formatted(&self, prefix: &str, r: &Handle) -> R<NativeParts> {
+    pub fn formatted<K: Formatted>(&self, r: &Handle<K>) -> R<NativeParts> {
         let mut s = 0;
-        let value = call!(&format!("{prefix}_resultAsValue"),(P,S)->P,r.0,&mut s);
+        let value = call!(&format!("{}_resultAsValue", K::PREFIX),(P,S)->P,r.ptr(),&mut s);
         ok(s)?;
+        if value.is_null() {
+            return Err(bad());
+        }
         let mut n = 0;
         let p = call!("ufmtval_getString",(P,S,S)->U,value,&mut n,&mut s);
         ok(s)?;
@@ -137,13 +140,13 @@ impl Format<'_> {
         }
         // The immutable result retains the UTF-16 buffer throughout iteration.
         let v = unsafe { std::slice::from_raw_parts(p, n as usize) };
-        let cur = Handle::new(call!("ucfpos_open",(S)->P,&mut s), s, "ucfpos_close")?;
+        let cur = Handle::<Position>::open(|| Ok((call!("ucfpos_open",(S)->P,&mut s), s)))?;
         let mut fields = vec![];
-        while call!("ufmtval_nextPosition",(P,P,S)->i8,value,cur.0,&mut s) != 0 {
-            let cat = call!("ucfpos_getCategory",(P,S)->i32,cur.0,&mut s);
-            let id = call!("ucfpos_getField",(P,S)->i32,cur.0,&mut s);
+        while call!("ufmtval_nextPosition",(P,P,S)->i8,value,cur.ptr(),&mut s) != 0 {
+            let cat = call!("ucfpos_getCategory",(P,S)->i32,cur.ptr(),&mut s);
+            let id = call!("ucfpos_getField",(P,S)->i32,cur.ptr(),&mut s);
             let (mut a, mut b) = (0, 0);
-            call!("ucfpos_getIndexes",(P,S,S,S)->(),cur.0,&mut a,&mut b,&mut s);
+            call!("ucfpos_getIndexes",(P,S,S,S)->(),cur.ptr(),&mut a,&mut b,&mut s);
             ok(s)?;
             fields.push((cat, id, a, b))
         }
@@ -207,3 +210,12 @@ const NUMBERS: &[&str] = &[
     "compact",
     "approximatelySign",
 ];
+
+#[test]
+fn invalid_field_extent() {
+    let text = [65, 66];
+    let format = Format::simple(1, false);
+    for field in [(1, 1, -1, 1), (1, 1, 2, 1), (1, 1, 0, 3)] {
+        assert!(format.split(&text, &[field]).is_err());
+    }
+}

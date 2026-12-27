@@ -20,10 +20,10 @@ pub fn nativeUnitName(unit: &str) -> R<()> {
 }
 
 struct Formatter {
-    number: Handle,
-    range: Handle,
-    number_result: RefCell<Option<Handle>>,
-    range_result: RefCell<Option<Handle>>,
+    number: Handle<NumberFormat>,
+    range: Handle<RangeFormat>,
+    number_result: RefCell<Option<Handle<SingleValue>>>,
+    range_result: RefCell<Option<Handle<RangeValue>>>,
 }
 
 #[derive(Clone)]
@@ -37,16 +37,18 @@ pub fn nativeNumber(_: &NativeIntl, locale: &str, spec: &str) -> R<NativeNumber>
     let l = c(locale)?;
     let sk = u(spec);
     let mut s = 0;
-    let a = Handle::new(
-        call!("unumf_openForSkeletonAndLocale",(U,i32,C,S)->P,sk.as_ptr(),sk.len()as i32,l.as_ptr(),&mut s),
-        s,
-        "unumf_close",
-    )?;
-    let b = Handle::new(
-        call!("unumrf_openForSkeletonWithCollapseAndIdentityFallback",(U,i32,i32,i32,C,P,S)->P,sk.as_ptr(),sk.len()as i32,0,2,l.as_ptr(),null_mut(),&mut s),
-        s,
-        "unumrf_close",
-    )?;
+    let a = Handle::<NumberFormat>::open(|| {
+        Ok((
+            call!("unumf_openForSkeletonAndLocale",(U,i32,C,S)->P,sk.as_ptr(),length(sk.len())?,l.as_ptr(),&mut s),
+            s,
+        ))
+    })?;
+    let b = Handle::<RangeFormat>::open(|| {
+        Ok((
+            call!("unumrf_openForSkeletonWithCollapseAndIdentityFallback",(U,i32,i32,i32,C,P,S)->P,sk.as_ptr(),length(sk.len())?,0,2,l.as_ptr(),null_mut(),&mut s),
+            s,
+        ))
+    })?;
     Ok(NativeNumber(Rc::new(Formatter {
         number: a,
         range: b,
@@ -56,30 +58,29 @@ pub fn nativeNumber(_: &NativeIntl, locale: &str, spec: &str) -> R<NativeNumber>
 }
 // Keep each ICU result exclusively borrowed until the consumer has
 // copied the text or field positions. No borrowed ICU data escapes.
-fn output<'a>(slot: &'a RefCell<Option<Handle>>, kind: &str) -> R<RefMut<'a, Handle>> {
+fn output<K: Formatted>(slot: &RefCell<Option<Handle<K>>>) -> R<RefMut<'_, Handle<K>>> {
     let mut slot = slot.try_borrow_mut().map_err(|_| bad())?;
     if slot.is_none() {
-        *slot = Some(result(kind)?);
+        *slot = Some(result()?);
     }
     RefMut::filter_map(slot, Option::as_mut).map_err(|_| bad())
 }
-
-pub(crate) fn render(h: &NativeNumber, a: f64, b: Option<f64>) -> R<RefMut<'_, Handle>> {
+pub(crate) fn render(h: &NativeNumber, a: f64) -> R<RefMut<'_, Handle<SingleValue>>> {
     let mut s = 0;
-    let r = if let Some(b) = b {
-        if a.is_nan() || b.is_nan() {
-            return Err(std::io::Error::other(
-                "ERR_INVALID_ARG_VALUE: NaN range endpoint",
-            ));
-        }
-        let r = output(&h.0.range_result, "unumrf")?;
-        call!("unumrf_formatDoubleRange",(P,f64,f64,P,S)->(),h.0.range.0,a,b,r.0,&mut s);
-        r
-    } else {
-        let r = output(&h.0.number_result, "unumf")?;
-        call!("unumf_formatDouble",(P,f64,P,S)->(),h.0.number.0,a,r.0,&mut s);
-        r
-    };
+    let r = output(&h.0.number_result)?;
+    call!("unumf_formatDouble",(P,f64,P,S)->(),h.0.number.ptr(),a,r.ptr(),&mut s);
+    ok(s)?;
+    Ok(r)
+}
+pub(crate) fn render_range(h: &NativeNumber, a: f64, b: f64) -> R<RefMut<'_, Handle<RangeValue>>> {
+    if a.is_nan() || b.is_nan() {
+        return Err(std::io::Error::other(
+            "ERR_INVALID_ARG_VALUE: NaN range endpoint",
+        ));
+    }
+    let mut s = 0;
+    let r = output(&h.0.range_result)?;
+    call!("unumrf_formatDoubleRange",(P,f64,f64,P,S)->(),h.0.range.ptr(),a,b,r.ptr(),&mut s);
     ok(s)?;
     Ok(r)
 }
@@ -91,7 +92,7 @@ pub fn nativeRender(h: &NativeNumber, a: f64, unit: bool) -> R<NativeParts> {
         end: a,
         unit: unit.then_some(""),
     }
-    .formatted("unumf", &*render(h, a, None)?)
+    .formatted(&*render(h, a)?)
 }
 pub fn nativeRange(h: &NativeNumber, a: f64, b: f64, unit: bool) -> R<NativeParts> {
     Format {
@@ -101,11 +102,11 @@ pub fn nativeRange(h: &NativeNumber, a: f64, b: f64, unit: bool) -> R<NativePart
         end: b,
         unit: unit.then_some(""),
     }
-    .formatted("unumrf", &*render(h, a, Some(b))?)
+    .formatted(&*render_range(h, a, b)?)
 }
 pub fn nativeFormatNumber(h: &NativeNumber, a: f64) -> R<String> {
-    let r = render(h, a, None)?;
-    wide(|p, n, s| Ok(call!("unumf_resultToString",(P,B,i32,S)->i32,r.0,p,n,s)))
+    let r = render(h, a)?;
+    wide(|p, n, s| Ok(call!("unumf_resultToString",(P,B,i32,S)->i32,r.ptr(),p,n,s)))
 }
 pub fn nativeFormatRange(h: &NativeNumber, a: f64, b: f64) -> R<String> {
     Ok(crate::intl_parts::nativePartsText(&nativeRange(
@@ -114,9 +115,9 @@ pub fn nativeFormatRange(h: &NativeNumber, a: f64, b: f64) -> R<String> {
 }
 pub fn nativeDecimal(i: &NativeIntl, l: &str, spec: &str, value: &str) -> R<NativeParts> {
     let h = nativeNumber(i, l, spec)?;
-    let r = result("unumf")?;
+    let r = result::<SingleValue>()?;
     let mut s = 0;
-    call!("unumf_formatDecimal",(P,C,i32,P,S)->(),h.0.number.0,value.as_ptr().cast(),value.len()as i32,r.0,&mut s);
+    call!("unumf_formatDecimal",(P,C,i32,P,S)->(),h.0.number.ptr(),value.as_ptr().cast(),length(value.len())?,r.ptr(),&mut s);
     ok(s)?;
     Format {
         category: 2,
@@ -125,5 +126,16 @@ pub fn nativeDecimal(i: &NativeIntl, l: &str, spec: &str, value: &str) -> R<Nati
         end: 0.,
         unit: Some(""),
     }
-    .formatted("unumf", &r)
+    .formatted(&r)
+}
+
+#[test]
+fn single_and_range_results_are_independent() -> R<()> {
+    let h = nativeNumber(&crate::intl_icu::intl(), "en", "")?;
+    let single = render(&h, 12.)?;
+    assert!(render(&h, 2.).is_err());
+    let _range = render_range(&h, 1., 3.)?;
+    drop(single);
+    assert_eq!(nativeFormatNumber(&h, 23.)?, "23");
+    Ok(())
 }

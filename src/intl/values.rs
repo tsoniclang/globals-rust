@@ -29,35 +29,35 @@ pub fn nativeSupportedValuesOf(_: &NativeIntl, key: &str) -> R<Vec<String>> {
         return Ok(UNITS.iter().map(|v| v.to_string()).collect());
     }
     let mut s = 0;
-    let p = match key {
-        "calendar" => {
-            call!("ucal_getKeywordValuesForLocale",(C,C,i8,S)->P,c"calendar".as_ptr(),c"und".as_ptr(),0,&mut s)
-        }
-        "collation" => call!("ucol_getKeywordValues",(C,S)->P,c"collation".as_ptr(),&mut s),
-        "currency" => call!("ucurr_openISOCurrencies",(i32,S)->P,i32::MAX,&mut s),
-        "numberingSystem" => call!("unumsys_openAvailableNames",(S)->P,&mut s),
-        "timeZone" => {
-            call!("ucal_openTimeZoneIDEnumeration",(i32,C,S,S)->P,2,null(),null_mut(),&mut s)
-        }
-        _ => return Err(bad()),
-    };
-    let list = Handle::new(p, s, "uenum_close")?;
+    let list = Handle::<Enumeration>::open(|| {
+        let p = match key {
+            "calendar" => {
+                call!("ucal_getKeywordValuesForLocale",(C,C,i8,S)->P,c"calendar".as_ptr(),c"und".as_ptr(),0,&mut s)
+            }
+            "collation" => call!("ucol_getKeywordValues",(C,S)->P,c"collation".as_ptr(),&mut s),
+            "currency" => call!("ucurr_openISOCurrencies",(i32,S)->P,i32::MAX,&mut s),
+            "numberingSystem" => call!("unumsys_openAvailableNames",(S)->P,&mut s),
+            "timeZone" => {
+                call!("ucal_openTimeZoneIDEnumeration",(i32,C,S,S)->P,2,null(),null_mut(),&mut s)
+            }
+            _ => return Err(bad()),
+        };
+        Ok((p, s))
+    })?;
     let mut out = vec![];
     loop {
         let mut len = 0;
-        let item = call!("uenum_next",(P,S,S)->C,list.0,&mut len,&mut s);
+        let item = call!("uenum_next",(P,S,S)->C,list.ptr(),&mut len,&mut s);
         ok(s)?;
         if item.is_null() {
             break;
         }
         let mut name = string(item)?;
         if key == "numberingSystem" {
-            let h = Handle::new(
-                call!("unumsys_openByName",(C,S)->P,item,&mut s),
-                s,
-                "unumsys_close",
-            )?;
-            if call!("unumsys_isAlgorithmic",(P)->i8,h.0) != 0 {
+            let h = Handle::<NumberSystem>::open(|| {
+                Ok((call!("unumsys_openByName",(C,S)->P,item,&mut s), s))
+            })?;
+            if call!("unumsys_isAlgorithmic",(P)->i8,h.ptr()) != 0 {
                 continue;
             }
         }

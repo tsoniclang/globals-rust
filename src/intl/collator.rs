@@ -1,6 +1,6 @@
 use crate::{intl_locale::*, intl_service::*, intl_tags::*};
 #[derive(Clone)]
-pub struct NativeCollator(Rc<Handle>);
+pub struct NativeCollator(Rc<Handle<Collator>>);
 impl PartialEq for NativeCollator {
     fn eq(&self, b: &Self) -> bool {
         Rc::ptr_eq(&self.0, &b.0)
@@ -20,11 +20,9 @@ pub fn nativeCollator(
     }
     let l = c(&id)?;
     let mut s = 0;
-    Ok(NativeCollator(Rc::new(Handle::new(
-        call!("ucol_open",(C,S)->P,l.as_ptr(),&mut s),
-        s,
-        "ucol_close",
-    )?)))
+    Ok(NativeCollator(Rc::new(Handle::<Collator>::open(|| {
+        Ok((call!("ucol_open",(C,S)->P,l.as_ptr(),&mut s), s))
+    })?)))
 }
 pub fn nativeAttributes(
     h: &NativeCollator,
@@ -55,7 +53,7 @@ pub fn nativeAttributes(
         ),
     ] {
         if let Some(v) = v {
-            call!("ucol_setAttribute",(P,i32,i32,S)->(),h.0.0,k,v,&mut s);
+            call!("ucol_setAttribute",(P,i32,i32,S)->(),h.0.ptr(),k,v,&mut s);
             ok(s)?
         }
     }
@@ -63,7 +61,7 @@ pub fn nativeAttributes(
 }
 fn attr(h: &NativeCollator, k: i32) -> R<i32> {
     let mut s = 0;
-    let v = call!("ucol_getAttribute",(P,i32,S)->i32,h.0.0,k,&mut s);
+    let v = call!("ucol_getAttribute",(P,i32,S)->i32,h.0.ptr(),k,&mut s);
     ok(s)?;
     Ok(v)
 }
@@ -83,15 +81,16 @@ pub fn nativeFirst(h: &NativeCollator) -> R<String> {
 }
 pub fn nativeCollation(h: &NativeCollator) -> R<String> {
     let mut s = 0;
-    let id = string(call!("ucol_getLocaleByType",(P,i32,S)->C,h.0.0,0,&mut s))?;
+    let ptr = call!("ucol_getLocaleByType",(P,i32,S)->C,h.0.ptr(),0,&mut s);
     ok(s)?;
+    let id = string(ptr)?;
     Ok(nativeKeyword(&crate::intl_icu::intl(), &id, "co")?
         .filter(|v| v != "search" && v != "standard")
         .unwrap_or("default".into()))
 }
 pub fn nativeCompare(h: &NativeCollator, a: &str, b: &str) -> R<i32> {
     let mut s = 0;
-    let n = call!("ucol_strcollUTF8",(P,C,i32,C,i32,S)->i32,h.0.0,a.as_ptr().cast(),a.len()as i32,b.as_ptr().cast(),b.len()as i32,&mut s);
+    let n = call!("ucol_strcollUTF8",(P,C,i32,C,i32,S)->i32,h.0.ptr(),a.as_ptr().cast(),length(a.len())?,b.as_ptr().cast(),length(b.len())?,&mut s);
     ok(s)?;
     Ok(n)
 }

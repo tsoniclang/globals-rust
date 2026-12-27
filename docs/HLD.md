@@ -81,3 +81,17 @@ TTL and loopback use the byte arguments specified by Darwin ip(4).
 ## Shared signatures
 
 The Date constructors and UTC, unwrapKey, and the constructors in the crypto model and Intl options keep their portable argument lists, including those with more than five inputs. An internal reduction belongs in the shared source so every target exposes the same contract.
+
+## Rust native boundaries
+
+A typed owner releases each acquired resource in Drop. Borrow inputs for
+the call and publish only the initialized output covered by its status
+and returned length. A callback borrows its registered context until it
+returns and contains panics at the ABI boundary. Use safe Rust between
+individual foreign calls and pointer accesses. Keep an unsafe caller
+contract only when the caller must establish a storage or lifetime fact.
+
+Use rustix for system calls with the same flags, errors and ownership.
+A foreign function is safe to call when its declared types prove all its
+preconditions. An opaque object that the library updates through a shared
+reference has interior mutability. Callbacks borrow state only for the call.
