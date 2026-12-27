@@ -1,0 +1,13 @@
+{
+  "name": "@tsonic/globals-rust",
+  "version": "0.3.0",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": { "access": "public" },
+  "files": [
+    "src",
+    "tsonic.json",
+    "Cargo.toml"
+  ],
+  "description": "Tsonic JavaScript global APIs for Rust."
+}

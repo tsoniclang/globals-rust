@@ -1,0 +1,35 @@
+[package]
+name = "globals-rust"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.98.1"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/native.rs"
+
+[dependencies]
+tsonic_runtime = { path = "../rust/runtime" }
+brotli-decompressor = { version = "5.0.3", optional = true }
+idna = { version = "1.1", optional = true }
+socket2 = { optional = true, version = "0.6", features = ["all"] }
+libc = "0.2"
+rustix = {version = "1", features = ["fs"], optional = true}
+openssl = { version = "0.10", optional = true }
+openssl-sys = { version = "0.9", optional = true }
+foreign-types = { version = "0.3", optional = true }
+libz-sys = { version = "1.1", optional = true }
+
+zeroize = { version="1", optional=true }
+libloading = {version="0.9", optional=true}
+[features]
+default = []
+url = ["dep:idna"]
+sockets = ["dep:socket2","dep:rustix"]
+tls = ["sockets", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
+crypto = ["dep:openssl", "dep:zeroize"]
+compression = ["dep:libz-sys", "dep:brotli-decompressor"]
+fetch = ["url", "tls", "crypto", "compression"]
+websocket = ["url", "tls", "crypto"]
+intl = ["dep:libloading"]
