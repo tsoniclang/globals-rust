@@ -133,6 +133,7 @@ or by the package for the crate root.
 | File | Responsibility |
 | --- | --- |
 | `test/cost/web.rs` | Measure the native web operations on the same inputs as the portable clients. |
+| `test/structure.mjs` | Run the §2 inventory and source pin checks through `npm run check:structure`. |
 
 ## 3. Shared sources
 
