@@ -9,5 +9,6 @@
     "tsonic.json",
     "Cargo.toml"
   ],
+  "scripts": { "check:structure": "node test/structure.mjs" },
   "description": "Tsonic JavaScript global APIs for Rust."
 }
