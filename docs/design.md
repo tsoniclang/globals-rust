@@ -22,7 +22,7 @@ Each row names the public file `src/<module>.ts`. Files below the
 corresponding directory are private. The exception is a public file that
 explicitly re-exports declarations from a private file. That exports the
 names through the public file only. Paths in the last column are relative
-to `src/`; Rust files have the suffix `.rs`.
+to `src/`. Rust files have the suffix `.rs`.
 
 | Module | Portable responsibility | Platform operation or dependency |
 | --- | --- | --- |
@@ -64,6 +64,75 @@ CryptoKeyAlgorithm and Intl resolved-option constructors with their
 contract arities. Package internal state in a typed record where inputs
 form one operation. Changes to portable signatures belong at their common
 source.
+
+### Source and test inventory
+
+The module map owns the public entries. The `files` lists in
+[form.json](../form.json) enumerate the pinned sources by exact path.
+Compare the union of those source paths and the native inventory with
+the files below `src/` in both directions. Apply the same check to the
+test inventory below `test/`. Exclude build output directories. Reject
+missing, extra and multiply assigned files. The first directory below
+`src/` names the owner, with the root files owned by their public module
+or by the package for the crate root.
+
+#### Native sources
+
+| File | Responsibility |
+| --- | --- |
+| `src/console.rs` | Write output, errors and native trace frames. |
+| `src/crypto/bytes.rs` | Supply random bytes and asynchronous digest operations. |
+| `src/crypto/cipher.rs` | Encrypt, decrypt, authenticate and wrap validated byte ranges. |
+| `src/crypto/derive.rs` | Derive key material using the selected provider. |
+| `src/crypto/fields.rs` | Convert the fields of portable key representations. |
+| `src/crypto/handles.rs` | Own key state and release native or secret material. |
+| `src/crypto/keys.rs` | Create, import and export keys according to the requested format. |
+| `src/crypto/signature.rs` | Sign and verify with the selected key. |
+| `src/date.rs` | Read UTC time and convert instants to local offsets and zone names. |
+| `src/events/wake.rs` | Retain one wake for an event waiter. |
+| `src/fetch/blob.rs` | Share immutable ranges and copy the visible bytes on read. |
+| `src/fetch/pool.rs` | Bind the fetch idle pool and its limits to the program. |
+| `src/intl/collator.rs` | Apply locale and collation options to comparisons. |
+| `src/intl/dates.rs` | Format instants and date ranges with the selected calendar. |
+| `src/intl/display.rs` | Resolve localized display names. |
+| `src/intl/icu.rs` | Provide the thread-local ICU identity. |
+| `src/intl/lists.rs` | Format ordered lists and their element positions. |
+| `src/intl/locale.rs` | Read and transform locale components. |
+| `src/intl/numbers.rs` | Format numbers and number ranges. |
+| `src/intl/parts.rs` | Convert native spans into ordered public parts. |
+| `src/intl/plurals.rs` | Choose plural categories for values and ranges. |
+| `src/intl/relative.rs` | Produce relative-time text and fields. |
+| `src/intl/segmenter.rs` | Iterate segment boundaries in UTF-16 units. |
+| `src/intl/service.rs` | Load the ICU pair, retain typed services and manage conversion buffers. |
+| `src/intl/tags.rs` | Validate and canonicalize locale identifiers. |
+| `src/intl/values.rs` | Expose the supported locale values. |
+| `src/math.rs` | Implement host floating-point operations and exceptional numeric cases. |
+| `src/native.rs` | Select the crate modules and feature boundaries. |
+| `src/network/address.rs` | Resolve names, services and host addresses. |
+| `src/network/context.rs` | Own TLS configuration, authorities and certificate policy. |
+| `src/network/framing.rs` | Measure a printable ASCII run up to a delimiter or control byte. |
+| `src/network/pool.rs` | Own reusable connections, expiry and disposal. |
+| `src/network/socket.rs` | Own the transport and readiness or completion state. |
+| `src/network/tls.rs` | Drive negotiation, encrypted reads and writes, and close. |
+| `src/number.rs` | Convert numeric tokens and check whole inputs. |
+| `src/performance/clock.rs` | Read the monotonic program clock. |
+| `src/streams/brotli.rs` | Retain the incremental Brotli decoder and its input. |
+| `src/streams/compression.rs` | Drive zlib, including flush and member boundaries. |
+| `src/subscriptions/report.rs` | Queue a failed listener for program-level reporting. |
+| `src/system/errno.rs` | Translate host errors after transient cases are handled. |
+| `src/text/base64.rs` | Convert validated Latin-1 and Base64 data. |
+| `src/text/join.rs` | Join visible byte ranges into one result. |
+| `src/timers.rs` | Schedule, refresh, reference and cancel timer registrations. |
+| `src/timers/handles.rs` | Keep the shared identity and state of a timer registration. |
+| `src/url/host.rs` | Apply nontransitional UTS 46 conversion to a domain. |
+| `src/websocket/frames.rs` | Encode a frame and apply the client mask. |
+| `src/websocket/lifetime.rs` | Keep an active session scheduled until completion or cancellation. |
+
+#### Test files
+
+| File | Responsibility |
+| --- | --- |
+| `test/cost/web.rs` | Measure the native web operations on the same inputs as the portable clients. |
 
 ## 3. Shared sources
 
