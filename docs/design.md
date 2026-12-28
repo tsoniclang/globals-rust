@@ -133,6 +133,8 @@ or by the package for the crate root.
 | File | Responsibility |
 | --- | --- |
 | `test/cost/web.rs` | Measure the native web operations on the same inputs as the portable clients. |
+| `test/architecture/native/approved.tsv` | Record exact source approvals and their reasons. |
+| `test/architecture/native/remaining.tsv` | Freeze the unapproved source inventory. |
 | `test/architecture/structure.mjs` | Run the §2 inventory and source pin checks through `npm run check:structure`. |
 
 ## 3. Shared sources
@@ -241,6 +243,12 @@ foreign call and state the storage or lifetime fact its caller must prove.
 ## 6. Tests
 
 ### Source and dependency checks
+
+Use the shared source check in `libs/test/architecture/native.mjs`.
+Run `npm run check:native` with the libraries repository next to this
+one or set `TSONIC_LIBS` to that checkout. Freeze unapproved content by
+digest and line count. Never admit a new entry in the replacement list.
+The publication check rejects remaining files shipped by this package.
 
 Run the native source check from the architecture test. Inventory tracked
 and unignored new files across the repository, including tests. Compare
