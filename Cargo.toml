@@ -14,11 +14,11 @@ tsonic_runtime = { path = "../rust/runtime" }
 brotli-decompressor = { version = "5.0.3", optional = true }
 idna = { version = "1.1", optional = true }
 socket2 = { optional = true, version = "0.6", features = ["all"] }
-libc = "0.2"
+libc = "0.2.172"
 rustix = {version = "1", features = ["fs"], optional = true}
-openssl = { version = "0.10", optional = true }
-openssl-sys = { version = "0.9", optional = true }
-foreign-types = { version = "0.3", optional = true }
+openssl = { version = "0.10.56", optional = true }
+openssl-sys = { version = "0.9.94", optional = true }
+foreign-types = { version = "0.3.1", optional = true }
 libz-sys = { version = "1.1", optional = true }
 
 zeroize = { version="1", optional=true }

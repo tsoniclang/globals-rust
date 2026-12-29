@@ -9,5 +9,10 @@
     "tsonic.json",
     "Cargo.toml"
   ],
+  "scripts": {
+    "check:native": "node test/architecture/native-files.test.mjs",
+    "prepublishOnly": "node test/architecture/native-files.test.mjs --publish",
+    "check:structure": "node test/architecture/native-files.test.mjs && node test/architecture/structure.mjs"
+  },
   "description": "Tsonic JavaScript global APIs for Rust."
 }
